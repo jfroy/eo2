@@ -1,6 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { preview, recordPart, bindParts } from "./rays/solids.js";
 
 export const navy = 0x152c47,
   tire = 0x202536,
@@ -77,6 +78,7 @@ export function rod(p, c, a, b, r) {
 
 // Bake fixed parts of each toy into one mesh. Hinges, wheels and shutters stay independent.
 export function bake(g) {
+  const parts = [];
   const geometries = [],
     remove = [];
   g.updateWorldMatrix(true, true);
@@ -86,7 +88,9 @@ export function bake(g) {
     let geo = m.geometry;
     if (geo.index) geo = geo.toNonIndexed();
     geo.deleteAttribute("uv");
-    geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse, m.matrixWorld));
+    const local = new T.Matrix4().multiplyMatrices(inverse, m.matrixWorld);
+    if (preview) recordPart(parts, m, local);
+    geo.applyMatrix4(local);
     const count = geo.attributes.position.count,
       colors = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) m.material.color.toArray(colors, i * 3);
@@ -97,6 +101,7 @@ export function bake(g) {
   if (!geometries.length) return;
   for (const m of remove) m.removeFromParent();
   const model = new T.Mesh(mergeGeometries(geometries), paint);
+  if (preview) bindParts(model, parts);
   model.castShadow = model.receiveShadow = true;
   g.add(model);
   return model;

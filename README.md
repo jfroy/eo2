@@ -30,3 +30,13 @@ Edit the Three.js source in `scene/`. Run `npm run build` to update the self-con
 Auto follows the system color scheme for page colors. The sky, shadows and lamps follow the sun at Balboa Park, calculated in `public/solar.js` and updated every minute. Light and Dark lock the lighting to solar noon and midnight. Switching modes runs a short solar time lapse unless the scene is paused or reduced motion is enabled. The station clock always uses San Francisco time. The browser saves the selection under `eo-appearance`.
 
 `npm test` checks the train routes, school bus stops, San Francisco clock across daylight-saving changes and firehouse approach as well as the RSVP handler. `node check-scene.mjs` uses Chromium against the local preview on port 8792. It does not submit any RSVP.
+
+## Ray-tracing preview
+
+Open [the WebGL 2 preview](https://theodore.lesroy.net/?render=ray) or append `?render=ray` to the local URL. Pause the animation and use **Ray tracing** to compare the exact same frame. The ordinary invitation keeps the standard renderer. The Git tag `before-ray-tracing` points to the version before the preview.
+
+This is a hybrid renderer. Three.js draws the primary surfaces and direct shadows. An extra normal and depth pass locates the first surface under each pixel. A WebGL fragment shader then traces one reflection ray and one diffuse ray into the 3D scene. It uses those hits for glossy reflections, ambient occlusion and a single bounce of colour. A bilateral filter reduces grain while preserving the edges of the toys. The signs, steam and transparent overlays use their existing rendering passes.
+
+The ray pass uses the original boxes, ellipsoids and tapered cylinders saved before merging the meshes. It approximates rounded corners and skips tiny details, custom extrusions, flat scenery, transparent surfaces and balloons. A bounding volume hierarchy per moving assembly keeps the rays aligned with the vehicles. The ray buffer adjusts resolution during animation and can switch off on a very slow device. Pause for the highest resolution. A shader error falls back to the regular renderer.
+
+Run `npm run build`, `npm test` and `node check-rays.mjs`. The last command uses local assets and Chromium with software WebGL. Set `CHROMIUM` to override its executable or `SITE` to check an existing deployment. Browser checks cover both renderers, motion, appearance changes, responsive layouts and a simulated shader failure.

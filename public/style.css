@@ -915,3 +915,40 @@ button {
       stroke 0.28s;
   }
 }
+
+.ray-mode {
+  z-index: 3;
+  display: block;
+  position: relative;
+  margin: 12px auto 0;
+  padding: 9px 16px;
+  border: 0;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow:
+    0 3px var(--outline),
+    0 4px 14px #0b24461a;
+  border-radius: 24px;
+  font:
+    900 14px Nunito,
+    sans-serif;
+  cursor: pointer;
+}
+.ray-mode[aria-pressed="true"] {
+  background: #153859;
+  color: #fff9e8;
+}
+@media (min-width: 741px) {
+  .ray-mode {
+    position: absolute;
+    margin: 0;
+    top: clamp(118px, 11.5vw, 198px);
+    left: 3.6vw;
+  }
+}
+@media (min-width: 741px) and (min-aspect-ratio: 6/5) {
+  .ray-mode {
+    top: calc(var(--intro-height) * 0.375);
+    left: calc(50% - var(--scene-width) * 0.464);
+  }
+}

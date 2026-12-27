@@ -1,0 +1,223 @@
+import * as T from "three";
+import { forest } from "./solids.js";
+import { vertex, fragment, filter } from "./trace.js";
+
+// Resolve the lower resolution ray buffers on the original high-resolution
+// meshes. Reject neighbours across silhouettes, depth discontinuities and
+// hard edges. Decals, glass, steam and lamp sprites retain their own shaders.
+const resolve = `
+if (rayEnabled) {
+  vec2 rayUV = gl_FragCoord.xy / viewportSize;
+  vec2 size = vec2(textureSize(rayNormals,0));
+  vec2 center=rayUV*size-.5;
+  vec3 glossy=vec3(0.);
+  vec4 bounce=vec4(0.);
+  float weight=0.;
+  for(int j=0;j<=1;j++)for(int i=0;i<=1;i++){
+    ivec2 at=clamp(ivec2(floor(center))+ivec2(i,j),ivec2(0),ivec2(size)-1);
+    vec3 N=texelFetch(rayNormals,at,0).xyz*2.-1.;
+    float delta=abs(texelFetch(rayDepth,at,0).r-gl_FragCoord.z)*89.;
+    vec2 diff=vec2(at)-center;
+    float w=smoothstep(.53,.99,dot(N,normal))*(1.-smoothstep(.045,.32,delta))*(1.01-abs(diff.x))*(1.01-abs(diff.y));
+    vec3 spec=texelFetch(rayGloss,at,0).rgb;
+    vec4 gi=texelFetch(rayBounce,at,0);
+    glossy+=spec*spec*(4.*w);
+    bounce+=vec4(gi.rgb*gi.rgb,gi.a)*w;
+    weight+=w;
+  }
+  if(weight>.01){
+    glossy/=weight;
+    bounce/=weight;
+    // Matte grass and foliage, polished paint, metal and lacquered wood.
+    float green=step(max(diffuseColor.r,diffuseColor.b)*1.22,diffuseColor.g);
+    float grazing=pow(1.-max(0.,dot(normal,vec3(0.,0.,1.))),4.);
+    vec3 albedo=diffuseColor.rgb;
+    float pavement=1.-smoothstep(.02,.12,length(albedo-vec3(.21,.26,.35)));
+    float wood=1.-smoothstep(.03,.16,length(albedo-vec3(1.,.597,.223)));
+    float glass=1.-smoothstep(.03,.18,length(albedo-vec3(.181,.716,.93)));
+    float sheen=mix(.045+.22*grazing,.008,green);
+    sheen+=.24*pavement+.14*wood+.28*glass;
+    glossy*=mix(vec3(.57)+.43*albedo,vec3(1.),max(glass,pavement));
+    outgoingLight*=1.-.68*bounce.a;
+    outgoingLight+=diffuseColor.rgb*bounce.rgb*.59;
+    outgoingLight=mix(outgoingLight,glossy,sheen);
+  }
+}
+`;
+
+export function createTracer(renderer, scene, camera, sun, sky) {
+  const surface = new T.WebGLRenderTarget(1, 1, {
+    depthTexture: new T.DepthTexture(1, 1),
+    minFilter: T.NearestFilter,
+    magFilter: T.NearestFilter,
+  });
+  const rays = new T.WebGLRenderTarget(1, 1, { count: 2, depthBuffer: false });
+  const blur = [0, 1].map(
+    () => new T.WebGLRenderTarget(1, 1, { count: 2, depthBuffer: false }),
+  );
+  const normals = new T.MeshNormalMaterial();
+  const tree = forest(scene);
+  const lights = [];
+  scene.traverse((m) => {
+    if (m.isPointLight || m.isSpotLight) lights.push(m);
+  });
+  const uniforms = {
+    lampCount: { value: 0 },
+    lamps: { value: Array.from({ length: 16 }, () => new T.Vector4()) },
+    lampColors: { value: Array.from({ length: 16 }, () => new T.Color()) },
+    normalMap: { value: surface.texture },
+    depthMap: { value: surface.depthTexture },
+    hierarchy: { value: tree.texture },
+    nodeCount: { value: tree.count },
+    unproject: { value: new T.Matrix4() },
+    toWorld: { value: new T.Matrix3() },
+    lightDir: { value: new T.Vector3() },
+    sunlight: { value: new T.Color() },
+    environment: { value: new T.Color() },
+    horizon: { value: new T.Color() },
+  };
+  const material = new T.RawShaderMaterial({
+    uniforms,
+    vertexShader: vertex,
+    fragmentShader: fragment,
+    glslVersion: T.GLSL3,
+    depthWrite: false,
+    depthTest: false,
+  });
+  const filters = blur.map(
+    (_, i) =>
+      new T.RawShaderMaterial({
+        uniforms: {
+          normalMap: uniforms.normalMap,
+          depthMap: uniforms.depthMap,
+          shine: { value: i ? blur[0].textures[1] : rays.textures[0] },
+          source: { value: i ? blur[0].texture : rays.textures[1] },
+          axis: { value: new T.Vector2(1 - i, i) },
+        },
+        vertexShader: vertex,
+        fragmentShader: filter,
+        glslVersion: T.GLSL3,
+        depthWrite: false,
+        depthTest: false,
+      }),
+  );
+  const quad = new T.Mesh(new T.PlaneGeometry(2, 2), material);
+  quad.frustumCulled = false;
+  quad.layers.enable(1);
+  const composite = {
+    rayNormals: uniforms.normalMap,
+    rayDepth: uniforms.depthMap,
+    rayGloss: { value: blur[1].textures[1] },
+    rayBounce: { value: blur[1].texture },
+    rayEnabled: { value: true },
+    viewportSize: { value: new T.Vector2() },
+  };
+  const materials = new Set();
+  scene.traverse((mesh) => {
+    if (
+      !mesh.isMesh ||
+      !mesh.material.isMeshPhongMaterial ||
+      mesh.material.transparent ||
+      !mesh.receiveShadow
+    )
+      return;
+    mesh.layers.enable(1);
+    materials.add(mesh.material);
+  });
+  for (const paint of materials) {
+    paint.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, composite);
+      shader.fragmentShader =
+        `
+        uniform highp sampler2D rayNormals,rayDepth,rayGloss,rayBounce;
+        uniform vec2 viewportSize;
+        uniform bool rayEnabled;
+      ` +
+        shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          resolve + "\n#include <opaque_fragment>",
+        );
+    };
+    paint.needsUpdate = true;
+  }
+
+  function draw(enabled, width) {
+    composite.rayEnabled.value = enabled;
+    if (!enabled) return;
+    const size = renderer.getDrawingBufferSize(composite.viewportSize.value);
+    const w = Math.min(width, size.x),
+      h = Math.max(1, Math.round((w * size.y) / size.x));
+    surface.setSize(w, h);
+    rays.setSize(w, h);
+    const layers = camera.layers.mask;
+    const shadows = renderer.shadowMap.enabled;
+    try {
+      renderer.shadowMap.enabled = false;
+      camera.layers.set(1);
+      scene.overrideMaterial = normals;
+      renderer.setRenderTarget(surface);
+      renderer.render(scene, camera);
+      tree.refit();
+      let count = 0;
+      for (const light of lights) {
+        if (!light.intensity || !light.parent.visible || count >= 16) continue;
+        const m = light.matrixWorld.elements;
+        uniforms.lamps.value[count].set(
+          m[12],
+          m[13],
+          m[14],
+          Math.min(light.intensity, 6),
+        );
+        uniforms.lampColors.value[count].copy(light.color);
+        count++;
+      }
+      uniforms.lampCount.value = count;
+      uniforms.toWorld.value.setFromMatrix4(camera.matrixWorld);
+      uniforms.unproject.value.multiplyMatrices(
+        camera.matrixWorld,
+        camera.projectionMatrixInverse,
+      );
+      uniforms.lightDir.value.copy(sun.position).normalize();
+      uniforms.sunlight.value
+        .copy(sun.color)
+        .multiplyScalar(sun.intensity / Math.PI);
+      uniforms.environment.value
+        .copy(sky.color)
+        .multiplyScalar(sky.intensity * 0.43);
+      uniforms.horizon.value
+        .copy(sky.groundColor)
+        .multiplyScalar(sky.intensity * 0.19);
+      renderer.setRenderTarget(rays);
+      quad.material = material;
+      renderer.render(quad, camera);
+      for (const [i, target] of blur.entries()) {
+        target.setSize(w, h);
+        renderer.setRenderTarget(target);
+        quad.material = filters[i];
+        renderer.render(quad, camera);
+      }
+    } finally {
+      camera.layers.mask = layers;
+      renderer.shadowMap.enabled = shadows;
+      scene.overrideMaterial = null;
+      renderer.setRenderTarget(null);
+    }
+  }
+  function dispose() {
+    scene.traverse((mesh) => {
+      if (mesh.isMesh) mesh.layers.disable(1);
+    });
+    for (const paint of materials) {
+      delete paint.onBeforeCompile;
+      paint.needsUpdate = true;
+    }
+    tree.texture.dispose();
+    material.dispose();
+    quad.geometry.dispose();
+    normals.dispose();
+    rays.dispose();
+    for (const pass of [...blur, ...filters]) pass.dispose();
+    surface.dispose();
+  }
+  return { draw, dispose };
+}

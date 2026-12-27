@@ -4,6 +4,8 @@ import { landscape } from "./town.js";
 import { rail, road, timetable, stationClock, schoolRoute } from "./motion.js";
 import { trainCar, truck, schoolBus } from "./vehicles.js";
 import { group, white } from "./model.js";
+import { preview } from "./rays/solids.js";
+import { setupPreview } from "./rays/preview.js";
 
 const holder = document.querySelector(".playground");
 const canvas = holder.querySelector("canvas");
@@ -39,6 +41,9 @@ sun.shadow.bias = -0.00024;
 const sky = new T.HemisphereLight(0xfffaff, 0xfadfc6, 1.53);
 scene.add(sun, sky);
 const rim = new T.DirectionalLight();
+const rays = preview
+  ? setupPreview(renderer, scene, camera, sun, sky, draw)
+  : null;
 rim.position.set(0, 4, -6);
 scene.add(rim);
 
@@ -116,6 +121,7 @@ function layout() {
   for (const { g } of engines) g.scale.setScalar(scale);
   for (const { g } of train) g.scale.setScalar(unit);
   if (lighting) lightScene(scene, lighting, sun, sky, rim, steam);
+  rays?.layout();
   resize();
 }
 function resize() {
@@ -195,7 +201,8 @@ function draw() {
     });
   });
   doors.forEach((door, i) => (door.scale.y = 1 - 0.967 * openness[i]));
-  renderer.render(scene, camera);
+  if (rays) rays.render(paused);
+  else renderer.render(scene, camera);
 }
 
 let lost = false,
@@ -206,6 +213,7 @@ let lost = false,
   frame = 0;
 function tick(now) {
   if (!last || now - last > 14) {
+    if (last) rays?.adapt(now - last);
     if (last) elapsed += Math.min(0.085, (now - last) / 1000);
     last = now;
     draw();
@@ -214,6 +222,7 @@ function tick(now) {
 }
 function sync() {
   cancelAnimationFrame(frame);
+  if (rays && paused && inView && !lost && !document.hidden) draw();
   last = 0;
   if (inView && !lost && !paused && !document.hidden)
     frame = requestAnimationFrame(tick);
