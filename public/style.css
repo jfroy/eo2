@@ -952,3 +952,101 @@ button {
     left: calc(50% - var(--scene-width) * 0.464);
   }
 }
+
+/* Opt-in renderer diagnostics. Keep the readout independent of the scene. */
+#render-debug {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  z-index: 10;
+  background: #0c2037f5;
+  color: #d9edff;
+  border: 1px solid #7998b55c;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #10263f30;
+  font:
+    600 12px/1.4 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  max-width: calc(100vw - 16px);
+}
+#render-debug summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+#render-debug summary::-webkit-details-marker {
+  display: none;
+}
+#render-debug summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  margin-left: auto;
+}
+#render-debug[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+#render-debug [data-key="fps"] {
+  min-width: 8ch;
+  color: #ffce37;
+  border-right: 1px solid #51708b;
+  padding-right: 10px;
+}
+#render-debug[data-running="true"] [data-key="fps"] {
+  color: #81edc3;
+}
+#render-debug dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  width: min(286px, calc(100vw - 20px));
+  padding: 12px;
+  margin: 0;
+  border-top: 1px solid #51708b;
+}
+#render-debug dt {
+  color: #a3c5e2;
+}
+#render-debug dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#render-debug [data-key="gpu"] {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  text-align: left;
+  font-weight: 400;
+}
+#render-debug .ray-mode {
+  position: static;
+  margin: 0 12px 12px;
+  width: calc(100% - 24px);
+  background: #284461;
+  color: #fff9e8;
+  box-shadow: none;
+}
+#render-debug .ray-mode[aria-pressed="true"] {
+  background: #ffce37;
+  color: #153859;
+}
+@media (max-width: 740px) {
+  #render-debug {
+    font-size: 11px;
+    top: max(3px, env(safe-area-inset-top));
+  }
+  #render-debug summary {
+    padding: 5px 10px;
+  }
+}

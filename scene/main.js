@@ -66,7 +66,15 @@ const steam = Array.from({ length: 9 }, () => {
   scene.add(cloud);
   return cloud;
 });
-let lighting;
+let lighting, debug;
+export function attachDebug(panel) {
+  debug = panel;
+  debug.connect(renderer, rays);
+  if (town) {
+    if (!lost) draw();
+    debug.state(playback());
+  }
+}
 export function setLighting(state) {
   lighting = state;
   if (!town) return;
@@ -132,7 +140,7 @@ function resize() {
 }
 
 const wrap = (x) => x - Math.floor(x);
-function draw() {
+function draw(timestamp) {
   // Advance by arc length so wheel speed stays constant on the curves.
   const distance = schedule.distance(elapsed);
   const { lights, doors, balloons } = features;
@@ -201,8 +209,11 @@ function draw() {
     });
   });
   doors.forEach((door, i) => (door.scale.y = 1 - 0.967 * openness[i]));
+  // Count all passes of one scene frame, including the ray buffers.
+  if (debug) renderer.info.reset();
   if (rays) rays.render(paused);
   else renderer.render(scene, camera);
+  debug?.frame(timestamp);
 }
 
 let lost = false,
@@ -216,16 +227,23 @@ function tick(now) {
     if (last) rays?.adapt(now - last);
     if (last) elapsed += Math.min(0.085, (now - last) / 1000);
     last = now;
-    draw();
+    draw(now);
   }
   frame = requestAnimationFrame(tick);
 }
+function playback() {
+  if (lost) return "Context lost";
+  if (document.hidden) return "Hidden";
+  if (!inView) return "Offscreen";
+  return paused ? "Paused" : "Running";
+}
 function sync() {
   cancelAnimationFrame(frame);
+  const state = playback();
+  debug?.state(state);
   if (rays && paused && inView && !lost && !document.hidden) draw();
   last = 0;
-  if (inView && !lost && !paused && !document.hidden)
-    frame = requestAnimationFrame(tick);
+  if (state === "Running") frame = requestAnimationFrame(tick);
   button.setAttribute(
     "aria-label",
     paused ? "Play animation" : "Pause animation",
@@ -253,6 +271,7 @@ async function init() {
   });
   canvas.addEventListener("webglcontextrestored", () => {
     lost = false;
+    debug?.connect(renderer, rays);
     draw();
     holder.classList.add("ready");
     sync();

@@ -40,3 +40,11 @@ This is a hybrid renderer. Three.js draws the primary surfaces and direct shadow
 The ray pass uses the original boxes, ellipsoids and tapered cylinders saved before merging the meshes. It approximates rounded corners and skips tiny details, custom extrusions, flat scenery, transparent surfaces and balloons. A bounding volume hierarchy per moving assembly keeps the rays aligned with the vehicles. The ray buffer adjusts resolution during animation and can switch off on a very slow device. Pause for the highest resolution. A shader error falls back to the regular renderer.
 
 Run `npm run build`, `npm test` and `node check-rays.mjs`. The last command uses local assets and Chromium with software WebGL. Set `CHROMIUM` to override its executable or `SITE` to check an existing deployment. Browser checks cover both renderers, motion, appearance changes, responsive layouts and a simulated shader failure.
+
+## Renderer diagnostics
+
+Open the [standard renderer with diagnostics](https://theodore.lesroy.net/?debug=1) or [ray-tracing preview with diagnostics](https://theodore.lesroy.net/?render=ray&debug=1). Remove `debug=1` to turn the overlay off. This flag only applies to the URL, and the page keeps the diagnostic data in memory.
+
+The top-left readout counts scene animation frames over intervals of at least half a second. Expand it to see the mean frame interval, canvas and ray buffer dimensions in pixels, draw calls and triangles across all render passes, and the GPU description exposed by the browser. The interval includes scheduling time and is not an isolated GPU timing. Hybrid means ray tracing is active. Raster means the standard renderer is active. When paused or offscreen, the readout reports that state and resets its timing window.
+
+Run `node check-debug.mjs` to check local assets in Chromium or set `SITE` to test a deployment.

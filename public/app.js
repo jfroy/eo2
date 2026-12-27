@@ -269,6 +269,10 @@ form.onsubmit = async (e) => {
 
 // Keep the invitation usable with a still scene if WebGL is disabled.
 const canvas = document.querySelector(".playground canvas");
+const diagnostics =
+  new URLSearchParams(location.search).get("debug") === "1"
+    ? import("./debug.js").then(({ createPanel }) => createPanel())
+    : null;
 if (
   canvas.getContext("webgl2", {
     alpha: true,
@@ -280,6 +284,12 @@ if (
     .then((module) => {
       renderLight = module.setLighting;
       renderLight(sky);
+      diagnostics?.then((panel) => module.attachDebug(panel));
     })
-    .catch((error) => console.warn("Could not load the toy scene.", error));
+    .catch((error) => {
+      console.warn("Could not load the toy scene.", error);
+      diagnostics?.then((panel) => panel.still("Scene unavailable"));
+    });
+} else {
+  diagnostics?.then((panel) => panel.still("WebGL 2 unavailable"));
 }

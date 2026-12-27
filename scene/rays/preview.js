@@ -14,6 +14,7 @@ export function setupPreview(renderer, scene, camera, sun, sky, redraw) {
     level = 2,
     frames = 0,
     cost = 0,
+    autoPaused = false,
     forced = false;
   function display() {
     toggle.textContent = "✦ Ray tracing " + (enabled ? "on" : "off");
@@ -23,6 +24,8 @@ export function setupPreview(renderer, scene, camera, sun, sky, redraw) {
   toggle.onclick = () => {
     enabled = !enabled;
     forced = enabled;
+    autoPaused = false;
+    toggle.title = "";
     frames = cost = 0;
     display();
     redraw();
@@ -42,6 +45,7 @@ export function setupPreview(renderer, scene, camera, sun, sky, redraw) {
     if (++frames < 16) return;
     const average = cost / frames;
     if (level === 0 && average > 240 && !forced) {
+      autoPaused = true;
       enabled = false;
       display();
       toggle.title = "Ray tracing paused for performance. Click to retry.";
@@ -68,6 +72,14 @@ export function setupPreview(renderer, scene, camera, sun, sky, redraw) {
     }
   }
   return {
+    get active() {
+      return enabled && !!tracer;
+    },
+    get status() {
+      if (toggle.disabled) return "Renderer fallback";
+      if (!enabled) return autoPaused ? "Off · performance" : "Off";
+      return tracer?.resolution ?? "Starting";
+    },
     layout() {
       tracer?.dispose();
       tracer = null;

@@ -219,5 +219,11 @@ export function createTracer(renderer, scene, camera, sun, sky) {
     for (const pass of [...blur, ...filters]) pass.dispose();
     surface.dispose();
   }
-  return { draw, dispose };
+  return {
+    draw,
+    dispose,
+    get resolution() {
+      return `${rays.width} × ${rays.height}`;
+    },
+  };
 }
