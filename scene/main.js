@@ -1,0 +1,258 @@
+import * as T from "three";
+import { lightScene } from "./lighting.js";
+import { landscape } from "./town.js";
+import { rail, road, timetable, stationClock, schoolRoute } from "./motion.js";
+import { trainCar, truck, schoolBus } from "./vehicles.js";
+import { group, white } from "./model.js";
+
+const holder = document.querySelector(".playground");
+const canvas = holder.querySelector("canvas");
+const button = holder.querySelector("button");
+const compact = matchMedia("(max-width: 660px)");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const renderer = new T.WebGLRenderer({
+  canvas,
+  alpha: true,
+  antialias: true,
+  powerPreference: "low-power",
+});
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+const scene = new T.Scene();
+const camera = new T.OrthographicCamera();
+const sun = new T.DirectionalLight(0xfff4dd, 2.45);
+sun.position.set(-13, 22, 9);
+sun.castShadow = true;
+sun.shadow.needsUpdate = true;
+Object.assign(sun.shadow.camera, {
+  // Enclose the diagonal of the town even when the sun turns obliquely.
+  left: -22.5,
+  right: 22.5,
+  bottom: -22.5,
+  top: 22.5,
+  near: 1,
+  far: 58,
+});
+sun.shadow.mapSize.set(1536, 1536);
+sun.shadow.normalBias = 0.025;
+sun.shadow.bias = -0.00024;
+const sky = new T.HemisphereLight(0xfffaff, 0xfadfc6, 1.53);
+scene.add(sun, sky);
+const rim = new T.DirectionalLight();
+rim.position.set(0, 4, -6);
+scene.add(rim);
+
+let trackPath, town, features, scale, unit, schedule, route;
+const clock = stationClock();
+const bus = schoolBus(scene);
+const train = ["engine", "gifts", "caboose"].map((type) =>
+  trainCar(scene, type),
+);
+const engines = [truck(scene, true), truck(scene, false)];
+const steam = Array.from({ length: 9 }, () => {
+  const cloud = new T.Mesh(
+    new T.SphereGeometry(1, 14, 10),
+    new T.MeshBasicMaterial({
+      color: white,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  scene.add(cloud);
+  return cloud;
+});
+let lighting;
+export function setLighting(state) {
+  lighting = state;
+  if (!town) return;
+  lightScene(scene, lighting, sun, sky, rim, steam);
+  // While playing, tick draws the new lighting along with the moving toys.
+  if (!lost && (paused || !inView)) draw();
+}
+function layout() {
+  if (town) {
+    town.traverse((m) => {
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      if (m.userData.solid === false) m.material.dispose();
+      if (m.material.map && m.material.map.image.height === 128) {
+        m.material.map.dispose();
+        m.material.dispose();
+      }
+    });
+    town.removeFromParent();
+  }
+  const phone = compact.matches;
+  scale = phone ? 0.72 : 1;
+  unit = phone ? 0.91 : 1;
+  const width = phone ? 25.4 : 35.6;
+  const half = phone ? 6.29 : 9.1;
+  const radius = phone ? 5.18 : 6.55;
+  const tilt = phone ? 0.61 : 0.55;
+  const bottom = phone ? 4.55 : 4.84;
+  const height = phone ? 14.4 : 14.1;
+  camera.position.set(0, 45 * Math.sin(tilt), 45 * Math.cos(tilt));
+  camera.lookAt(0, 0, 0);
+  Object.assign(camera, {
+    left: -width / 2,
+    right: width / 2,
+    top: height - bottom,
+    bottom: -bottom,
+    near: 1,
+    far: 90,
+  });
+  camera.updateProjectionMatrix();
+  trackPath = rail(half, radius);
+  schedule = timetable(
+    trackPath.length,
+    phone ? 3.6 : 4.65,
+    half - 7.72 * scale,
+    half + 4 * unit,
+  );
+  town = group(scene);
+  route = schoolRoute(width, phone);
+  bus.g.scale.setScalar(phone ? 0.55 : 0.69);
+  features = landscape(town, trackPath, width, scale, route);
+  for (const { g } of engines) g.scale.setScalar(scale);
+  for (const { g } of train) g.scale.setScalar(unit);
+  if (lighting) lightScene(scene, lighting, sun, sky, rim, steam);
+  resize();
+}
+function resize() {
+  const { clientWidth: w, clientHeight: h } = canvas;
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio, 2220 / w));
+  renderer.setSize(w, h, false);
+  draw();
+}
+
+const wrap = (x) => x - Math.floor(x);
+function draw() {
+  // Advance by arc length so wheel speed stays constant on the curves.
+  const distance = schedule.distance(elapsed);
+  const { lights, doors, balloons } = features;
+  const angles = clock(Date.now());
+  features.hands.forEach((hand, i) => (hand.rotation.z = angles[i]));
+  const { x, z, angle, travel, extension, doorOpen, flash } =
+    route.position(elapsed);
+  bus.g.position.set(x, 0.065, z);
+  bus.g.rotation.y = angle;
+  bus.roll(travel / bus.g.scale.x);
+  const lamps = lighting?.lamps ?? 0;
+  bus.signal(extension, doorOpen, flash, lamps);
+  const stop = schedule.signalRed(elapsed);
+  lights.forEach(({ material }, i) => {
+    const lit = i === (stop ? 0 : 1);
+    material.color.set(lit ? (stop ? 0xff3300 : 0x13ef67) : 0x263448);
+    material.emissive
+      .copy(material.color)
+      .multiplyScalar(lit ? 0.74 + lamps * 1.8 : 0);
+  });
+  features.illuminate(lights[stop ? 0 : 1], lamps);
+  balloons.rotation.z = 0.093 * Math.sin(elapsed * 1.8);
+  let position = distance;
+  for (const [i, { g, length, roll }] of train.entries()) {
+    if (i) position -= unit * ((train[i - 1].length + length) * 0.5 + 0.41);
+    const [x, z, a] = trackPath.at(position);
+    g.position.set(x, 0.26, z);
+    g.rotation.y = a;
+    roll(distance / unit);
+  }
+  steam.forEach((m, i) => {
+    const age = wrap(elapsed * 0.59 + i / steam.length);
+    const [x, z, a] = trackPath.at(schedule.distance(elapsed - age * 0.92));
+    m.position.set(
+      x + unit * 1.4 * Math.cos(a) - age * 1.24,
+      0.26 + unit * (3.09 + age * 2.71),
+      z - unit * 1.4 * Math.sin(a) + 0.13 * Math.sin(i * 7),
+    );
+    m.scale.setScalar(unit * (0.135 + age * (0.45 + 0.16 * Math.sin(i * 3))));
+    m.material.opacity = 0.91 * (1 - age * age);
+  });
+  const openness = [0, 0];
+  engines.forEach(({ g, beacons, roll }, i) => {
+    const phase = wrap(elapsed / 15 + 0.13 + i * 0.5) * 15;
+    const drive = 11.1;
+    const t = phase > 14 ? 0 : Math.min(1, phase / drive);
+    const d = t * road.length;
+    const [x, z, a] = road.at(d);
+    g.position.set(x * scale, 0.087 * scale, z * scale);
+    g.rotation.y = a;
+    g.visible = phase <= 11.9 || phase > 14;
+    roll(d);
+    const smooth = T.MathUtils.smoothstep;
+    openness[1] = Math.max(
+      openness[1],
+      1 - smooth(phase, 1.35, 2.18) + smooth(phase, 14.14, 15),
+    );
+    openness[0] = Math.max(
+      openness[0],
+      smooth(phase, 8.8, 9.68) * (1 - smooth(phase, 11.07, 11.8)),
+    );
+    beacons.forEach((b, j) => {
+      b.material.emissive
+        .copy(b.material.color)
+        .multiplyScalar(0.33 + 0.29 * Math.cos(elapsed * 10 + Math.PI * j));
+    });
+  });
+  doors.forEach((door, i) => (door.scale.y = 1 - 0.967 * openness[i]));
+  renderer.render(scene, camera);
+}
+
+let lost = false,
+  paused = reduced.matches,
+  inView = true,
+  elapsed = 0,
+  last = 0,
+  frame = 0;
+function tick(now) {
+  if (!last || now - last > 14) {
+    if (last) elapsed += Math.min(0.085, (now - last) / 1000);
+    last = now;
+    draw();
+  }
+  frame = requestAnimationFrame(tick);
+}
+function sync() {
+  cancelAnimationFrame(frame);
+  last = 0;
+  if (inView && !lost && !paused && !document.hidden)
+    frame = requestAnimationFrame(tick);
+  button.setAttribute(
+    "aria-label",
+    paused ? "Play animation" : "Pause animation",
+  );
+  document.querySelector("header").classList.toggle("paused", paused);
+}
+async function init() {
+  await document.fonts.load("20px Lilita").catch(() => {});
+  layout();
+  holder.classList.add("ready");
+  new ResizeObserver(resize).observe(canvas);
+  compact.addEventListener("change", layout);
+  button.addEventListener("click", () => {
+    paused = !paused;
+    sync();
+  });
+  reduced.addEventListener("change", () => {
+    paused = reduced.matches;
+    sync();
+  });
+  canvas.addEventListener("webglcontextlost", () => {
+    lost = true;
+    holder.classList.remove("ready");
+    sync();
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    lost = false;
+    draw();
+    holder.classList.add("ready");
+    sync();
+  });
+  document.addEventListener("visibilitychange", sync);
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    sync();
+  }).observe(holder);
+  sync();
+}
+init();

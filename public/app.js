@@ -1,0 +1,285 @@
+import { sunlight, timeLapse } from "./solar.js";
+const root = document.documentElement;
+const appearance = document.querySelector(".appearance");
+const header = document.querySelector("header");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let renderLight, sky, transition;
+const mode = () => root.dataset.mode || "auto";
+function showSky(state) {
+  sky = state;
+  for (const key of ["night", "warmth", "lamps"])
+    root.style.setProperty("--" + key, state[key]);
+  root.classList.toggle("after-dark", state.night > 0.51);
+  root.style.setProperty("--sun-side", state.east > 0 ? "80%" : "20%");
+  renderLight?.(state);
+}
+function updateSky(animate = false) {
+  cancelAnimationFrame(transition);
+  transition = 0;
+  const target = sunlight(new Date(), mode());
+  const instant = () => reduced.matches || header.classList.contains("paused");
+  if (!animate || instant()) return showSky(target);
+  const sample = timeLapse(sky, target);
+  const start = performance.now();
+  const duration = 850 + 1350 * Math.abs(target.night - sky.night);
+  function advance(now) {
+    const progress = instant() ? 1 : (now - start) / duration;
+    showSky(sample(progress));
+    transition = progress >= 1 ? 0 : requestAnimationFrame(advance);
+  }
+  transition = requestAnimationFrame(advance);
+}
+appearance.querySelector('input[value="' + mode() + '"]').checked = true;
+appearance.addEventListener("change", (event) => {
+  const selected = event.target.value;
+  root.dataset.mode = selected;
+  try {
+    localStorage.setItem("eo-appearance", selected);
+  } catch {}
+  updateSky(true);
+});
+updateSky();
+setInterval(() => {
+  if (!transition && !document.hidden && mode() === "auto") updateSky();
+}, 60000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) updateSky();
+});
+
+import { date, time } from "./party.js";
+for (const [key, value] of Object.entries({ date, time }))
+  document.getElementById(key).textContent = value;
+const map = document.querySelector("#park-map");
+const place = encodeURIComponent(new URL(map.href).searchParams.get("query"));
+// iPadOS can present a desktop Mac user agent.
+if (/Android/i.test(navigator.userAgent)) {
+  map.href = "geo:0,0?q=" + place;
+} else if (
+  /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+) {
+  map.href = "https://maps.apple.com/?q=" + place;
+}
+
+// Alternate the sizes and rhythms so nearby stars never flash in unison.
+const stars = document.querySelector(".stars");
+for (let i = 0; i < 20; i++) {
+  const star = document.createElement("i");
+  star.style.left = 3 + ((i * 37) % 94) + "%";
+  star.style.top = 2 + ((i * 17) % 48) + "%";
+  star.style.animationDuration = 2.7 + ((i * 13) % 27) / 10 + "s";
+  star.style.animationDelay = -i * 0.73 + "s";
+  stars.append(star);
+}
+
+const colors = ["#ef4732", "#ffbd17", "#218ddd", "#26ab7d"];
+// Draw each cord all the way into the tilted sign's actual eyelet.
+const bunting = document.querySelector(".bunting");
+const eyelets = document.querySelectorAll(".tag i");
+function hangFlags() {
+  const {
+    width,
+    left,
+    top,
+    height: titleHeight,
+  } = bunting.getBoundingClientRect();
+  const weight = width < 740 ? 3 : 4;
+  const art = [];
+  eyelets.forEach((eyelet, side) => {
+    const rect = eyelet.getBoundingClientRect();
+    const x = rect.left + rect.width / 2 - left;
+    const y = rect.top + rect.height / 2 - top;
+    const span = side ? width - x : x;
+    const sag = y * 0.16;
+    const height = (t) => 4 + (y - 4) * t + 4 * sag * t * (1 - t);
+    art.push(`<g transform="translate(${side ? width : 0},0) scale(${side ? -1 : 1},1)">
+      <path d="M0 4 Q${span / 2} ${(4 + y) / 2 + 2 * sag} ${span} ${y}" fill="none" stroke="#244360" stroke-width="${weight}"/>`);
+    // Keep the pennants outside the title, with a little bare cord by the sign.
+    const run = Math.min(width * (width <= 740 ? 0.235 : 0.32), span - 26);
+    const count = Math.max(
+      2,
+      Math.round(run / Math.min(82, width * 0.051 + 4)),
+    );
+    const step = run / count;
+    const flagHeight = Math.min(step * 1.14, titleHeight * 0.25 - 9);
+    for (let j = 0; j < count; j++) {
+      const a = ((j + 0.035) * step) / span,
+        b = ((j + 0.965) * step) / span;
+      // Local y=0 runs along the string. Only the loose fabric moves.
+      const rise = height(b) - height(a);
+      const halfWidth = ((b - a) * span) / 2;
+      const xMid = ((a + b) * span) / 2;
+      const yMid = (height(a) + height(b)) / 2;
+      const tip = -Math.min(step * 0.31, rise * 0.75) / halfWidth;
+      const delay = (side ? 2 * count - j : j) * 0.15 - 4;
+      art.push(`
+        <g transform="matrix(${halfWidth} ${rise / 2} 0 ${flagHeight} ${xMid} ${yMid})">
+          <g class="pennant" style="animation-delay:${delay}s;--wind:${side ? -1 : 1}">
+            <path fill="${colors[(j + side) % 4]}" d="M-1 0H1L${tip} 1Z"/>
+            <path fill="#fff" opacity=".13" d="M-1 0H-.24L${tip} 1Z"/>
+          </g>
+        </g>`);
+    }
+    art.push("</g>");
+  });
+  bunting.innerHTML = art.join("");
+}
+const cordObserver = new ResizeObserver(hangFlags);
+cordObserver.observe(document.querySelector(".tag"));
+cordObserver.observe(bunting);
+[
+  [24, 25],
+  [29, 21],
+  [27, 28],
+  [32, 35],
+  [74, 22],
+  [92, 25],
+  [65, 32],
+  [84, 27],
+  [4, 26],
+  [93, 21],
+].forEach(([x, y], i) => {
+  const chip = document.createElement("i");
+  chip.className = "confetti";
+  chip.style.cssText = `left:${x}%;top:${y}%;background:${colors[i % 4]};transform:rotate(${i * 66 + 30}deg);animation-delay:-${i * 0.7}s`;
+  document.querySelector("header").append(chip);
+});
+const form = document.querySelector("form"),
+  status = form.querySelector("[role=status]"),
+  button = form.querySelector("[type=submit]"),
+  remembered = document.querySelector("#remembered");
+const storageKey = "eo-rsvp-2027";
+const fields = ["name", "email", "phone", "going", "adults", "kids"];
+
+function remember() {
+  // Include hidden counts so switching back to "yes" restores the draft.
+  const draft = {};
+  for (const key of fields) draft[key] = form.elements[key].value;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(draft));
+    remembered.hidden = false;
+  } catch {
+    remembered.hidden = true;
+  }
+}
+
+function fill(draft) {
+  if (!["yes", "no"].includes(draft?.going)) return false;
+  for (const key of fields) form.elements[key].value = draft[key] ?? "";
+  toggle();
+  return true;
+}
+
+function restoreLocal() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(storageKey));
+    remembered.hidden = !fill(draft);
+  } catch {}
+}
+
+document.querySelector("#forget").onclick = () => {
+  try {
+    localStorage.removeItem(storageKey);
+  } catch {
+    status.textContent = "Unable to clear browser storage.";
+    return;
+  }
+  form.reset();
+  toggle();
+  remembered.hidden = true;
+  status.textContent =
+    "Details cleared from this browser. Your RSVP hasn’t changed.";
+};
+
+let loading;
+async function restoreLink() {
+  if (!location.hash.startsWith("#rsvp=")) return;
+  const token = location.hash.slice("#rsvp=".length);
+  history.replaceState(history.state, "", "#rsvp");
+  document.querySelector("#rsvp").scrollIntoView();
+  loading?.abort();
+  const controller = new AbortController();
+  loading = controller;
+  form.inert = true;
+  status.textContent = "Loading your RSVP…";
+  try {
+    const response = await fetch("/api/rsvp/prefill", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+    });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (controller.signal.aborted) return;
+    // Declines have zero guests in the database. Offer the usual defaults
+    // if someone changes their mind and decides to attend.
+    if (data.going === "no") data.adults = data.kids = 1;
+    if (!fill(data)) throw new Error();
+    remember();
+    status.textContent =
+      "Filled in from your email. Send your RSVP to save changes.";
+  } catch {
+    if (controller.signal.aborted) return;
+    restoreLocal();
+    status.textContent =
+      "We couldn’t open that link. Check your details or enter them here.";
+  } finally {
+    if (loading === controller) {
+      form.inert = false;
+      loading = null;
+    }
+  }
+}
+
+function toggle() {
+  const hidden = form.elements.going.value === "no";
+  document.querySelector("#counts").hidden = hidden;
+  for (const input of form.querySelectorAll("#counts input"))
+    input.disabled = hidden;
+  status.textContent = "";
+}
+form.oninput = () => {
+  toggle();
+  remember();
+};
+toggle();
+if (location.hash.startsWith("#rsvp=")) restoreLink();
+else restoreLocal();
+window.addEventListener("hashchange", restoreLink);
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  remember();
+  button.disabled = true;
+  status.textContent = "Saving…";
+  try {
+    const response = await fetch("/api/rsvp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.fromEntries(new FormData(form))),
+    });
+    const data = await response.json();
+    status.textContent = data.message;
+  } catch {
+    status.textContent = "We couldn’t confirm your RSVP. Please try again.";
+  } finally {
+    button.disabled = false;
+  }
+};
+
+// Keep the invitation usable with a still scene if WebGL is disabled.
+const canvas = document.querySelector(".playground canvas");
+if (
+  canvas.getContext("webgl2", {
+    alpha: true,
+    antialias: true,
+    powerPreference: "low-power",
+  })
+) {
+  import("./toys.js")
+    .then((module) => {
+      renderLight = module.setLighting;
+      renderLight(sky);
+    })
+    .catch((error) => console.warn("Could not load the toy scene.", error));
+}

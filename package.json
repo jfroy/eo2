@@ -1,0 +1,24 @@
+{
+  "name": "theodore",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test",
+    "dev": "wrangler dev",
+    "setup": "wrangler d1 migrations apply DB --local",
+    "build": "esbuild scene/main.js --bundle --minify --format=esm --outfile=public/toys.js",
+    "predev": "npm run build"
+  },
+  "devDependencies": {
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@fontsource/lilita-one": "^6.0.0",
+    "esbuild": "0.28.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "wrangler": "^4.177.0"
+  },
+  "type": "module",
+  "dependencies": {
+    "three": "0.180.0"
+  }
+}

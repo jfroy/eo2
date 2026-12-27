@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 290">
+<defs>
+ <linearGradient id="glass">
+  <stop stop-color="#5793b2"/><stop offset=".34" stop-color="#a7d9e6"/>
+  <stop offset=".65" stop-color="#6fb2cf"/><stop offset="1" stop-color="#4784a5"/>
+ </linearGradient>
+ <pattern id="floors" width="8" height="7" patternUnits="userSpaceOnUse">
+  <rect width="8" height="1.9" fill="#e7faff" opacity=".62"/>
+  <rect width="1.2" height="7" fill="#477a98" opacity=".37"/>
+ </pattern>
+ <pattern id="offices" width="9" height="9" patternUnits="userSpaceOnUse">
+  <rect width="5" height="5" x="2" y="2" rx=".7" fill="#427993" opacity=".56"/>
+ </pattern>
+ <path id="salesforce" d="M983 195Q982 68 991 18Q993 8 1011 8T1031 18Q1040 68 1039 195Z"/>
+ <path id="blocks" d="M870 202V139H907V120H944V137H960V68H988V162H1041V78H1073V102H1097V149H1160V77H1198V47H1234V119H1260V170Z"/>
+
+ <linearGradient id="water" x2="0" y2="1">
+  <stop stop-color="#59bddc"/><stop offset=".58" stop-color="#81d6eb"/><stop offset="1" stop-color="#a6e8ed"/>
+ </linearGradient>
+ <linearGradient id="hills" x2="0" y2="1">
+ <stop stop-color="#92dabc"/><stop offset="1" stop-color="#61bea1"/>
+ </linearGradient>
+ <g id="tower">
+  <!-- Stepped, sunlit edges on the two legs of each tower. -->
+  <path fill="#c64830" d="M-20 216l4-177h10l-2 177zm28 0L6 39h10l4 177z"/>
+  <path fill="#ee5934" d="M-20 216l4-177h7l-1 177zm28 0L6 39h7l4 177z"/>
+  <path stroke="#ff9962" stroke-width="2.4" d="M-18 211l3-170M9 211L7 41"/>
+  <path stroke="#e75836" stroke-width="8" d="M-12 54h24m-24 26h24m-24 27h24m-24 28h24m-24 57h24"/>
+  <path stroke="#ff8656" stroke-width="2" d="M-12 51h24m-24 26h24m-24 27h24m-24 28h24m-24 57h24"/>
+  <path fill="#b44532" d="M-23 208h46v10h-46z"/>
+  <rect x="-26" y="214" width="52" height="7" rx="2" fill="#e39663"/>
+ </g>
+ <pattern id="truss" width="18" height="10" patternUnits="userSpaceOnUse" y="164">
+  <path d="M0 0l9 9 9-9" fill="none" stroke="#bc4228" stroke-width="3"/>
+ </pattern>
+ <g id="fir">
+  <path fill="#328b69" d="M0 0l-10 19h5l-9 16h28L5 19h5z"/>
+ </g>
+ <g id="home">
+  <rect width="54" height="79" fill="currentColor" rx="4"/>
+  <path d="M-2 6V-2L27 -26L56 -2V6Z" fill="#f7fbdb"/>
+  <path d="M-5 -1L27 -28L59 -1" fill="none" stroke="#468b9a" stroke-linejoin="round" stroke-width="7"/>
+  <path fill="#5794a3" d="M8 13h9v15H8zm15 0h9v15h-9zm15 0h9v15h-9zM8 39h9v15H8zm15 0h9v15h-9zm15 0h9v15h-9z"/>
+  <circle cy="-5" cx="27" r="5" fill="#478eaf"/>
+ </g>
+</defs>
+<path fill="#abe0d7" d="M0 83Q68 57 128 99Q191 149 256 134Q374 66 478 161T798 186Q957 121 1048 150T1262 102Q1365 48 1440 91V250H0"/>
+<path fill="url(#hills)" d="M0 114Q42 103 116 163L0 232M200 202Q306 175 353 139T586 165Q666 196 755 202T1004 162Q1247 34 1440 114V239H0"/>
+<path fill="url(#water)" d="M0 176H480V245H0Z"/>
+<g id="golden-gate">
+ <path fill="none" stroke="#e75530" stroke-width="5" d="M-20 157Q55 125 107 47Q224 210 341 47Q393 125 472 159"/>
+ <path stroke="#ed6942" stroke-width="2.5" d="M8 143V162M28 131V162M48 115V162M68 96V162M88 73V162M361 74V162M381 97V162M401 116V162M421 132V162M441 145V162"/>
+ <!-- Hanger tops follow the parabolic main cable. -->
+ <path stroke="#ed6942" stroke-width="2.5" d="M127 72.5V162M146 92.3V162M165 107.8V162M184 119.0V162M203 125.9V162M222 128.5V162M241 126.8V162M260 120.8V162M279 110.5V162M298 95.9V162M317 77.0V162M336 53.8V162"/>
+ <use href="#tower" x="107"/><use href="#tower" x="341"/>
+ <path fill="#d74d2d" d="M406 170h10v38h-10zM451 170h10v34h-10z"/>
+ <path fill="url(#truss)" d="M0 164H504V174H0Z"/>
+ <path stroke="#af412b" stroke-width="3" d="M0 174H504"/>
+ <path stroke="#ed5b36" stroke-width="6" d="M0 162H504"/>
+ <path stroke="#ff9962" stroke-width="2" d="M0 159H504"/>
+ <rect x="456" y="148" width="25" height="17" rx="3" fill="#d85030"/>
+</g>
+<!-- The roadway disappears behind the near headland beyond the cable anchorage. -->
+<path fill="#459f72" d="M365 223Q405 213 439 178Q481 123 534 145Q570 160 600 204V236H365Z"/>
+<use href="#fir" x="494" y="118"/><use href="#fir" x="514" y="99"/><use href="#fir" x="533" y="113"/>
+<path fill="#66ba76" d="M410 219Q458 121 546 130Q614 145 679 194V235H410Z"/>
+<!-- Downtown behind the row of houses. -->
+<g id="downtown">
+ <path fill="#91bfce" d="M827 207V157H862V113H884V124H928V107H949V107H993V150H1032V58H1058V107H1091V88H1116V148H1151V69H1181V54H1198V85H1231V64H1263V79H1281V159Z"/>
+ <use href="#blocks" fill="#7faec3"/>
+ <path fill="#6595af" d="M930 120h14v40h-14zM977 68h11v98h-11zM1062 78h11v73h-11zM1222 47h12v62h-12z"/>
+ <use href="#blocks" fill="url(#offices)"/>
+ <path fill="#a8d6dd" d="M907 117h37v5h-37zM960 65h28v5h-28zM1041 75h32v5h-32zM1198 44h36v5h-36z"/>
+ <!-- Salesforce Tower -->
+ <use href="#salesforce" fill="url(#glass)"/>
+ <use href="#salesforce" fill="url(#floors)"/>
+ <path fill="#daf3f5" d="M989 32l2-14Q993 8 1011 8T1031 18L1033 32Q1011 27 989 32"/>
+ <path stroke="#f2fcff" stroke-width="2" fill="none" d="M990 33Q1011 28 1032 33"/>
+ <!-- Transamerica Pyramid, with projecting elevator wings and a pale spire. -->
+ <path fill="#7f9eb2" d="M1111 148V85L1116 75H1148L1153 85V148Z"/>
+ <path fill="#fff5d8" d="M1104 155L1132 19L1160 155Z"/>
+ <path fill="#96b8c8" d="M1132 19V155H1160Z"/>
+ <path fill="url(#offices)" d="M1124 57L1104 155H1160L1140 57Z"/>
+ <path fill="none" stroke="#fffae8" stroke-width="2" d="M1132 19V145M1108 138L1132 19L1155 133"/>
+ <path fill="#58849e" d="M923 204V142H959V117H978V134H1002V193ZM1031 188V127H1058V107H1083V165Z"/>
+ <path fill="url(#floors)" d="M923 204V142H959V117H978V134H1002V193ZM1031 188V127H1058V107H1083V165Z"/>
+</g>
+<path fill="#6ebba0" d="M780 200Q896 139 1004 170Q1032 175 1083 154V218H780Z"/>
+<g opacity=".94">
+ <use href="#home" x="1061" y="152" color="#ffb98f"/>
+ <use href="#home" x="1121" y="135" color="#ffdc79"/>
+ <use href="#home" x="1181" y="119" color="#a1d2f6"/>
+ <use href="#home" x="1241" y="103" color="#ffa18c"/>
+ <use href="#home" x="1301" y="87" color="#ffe582"/>
+ <use href="#home" x="1361" y="71" color="#a1d2f6"/>
+</g>
+<path fill="#64bb78" d="M0 149Q59 135 137 202Q218 257 393 215Q477 192 554 174Q684 139 837 198Q935 235 1038 203Q1202 147 1313 148L1440 80V290H0"/>
+<path fill="#a4d871" d="M0 199Q74 157 182 226Q307 262 424 206Q517 151 650 209Q810 154 1060 213Q1347 103 1440 178V290H0"/>
+</svg>

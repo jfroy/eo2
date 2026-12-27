@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>All aboard! EO turns 2</title>
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🚂%3C/text%3E%3C/svg%3E"
+  />
+  <script>
+    try {
+      const saved = localStorage.getItem("eo-appearance");
+      if (saved === "light" || saved === "dark")
+        document.documentElement.dataset.mode = saved;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="/style.css" />
+  <main>
+    <header class="paused">
+      <div class="stars" aria-hidden="true"></div>
+      <svg class="cloud" viewBox="0 0 144 72" aria-hidden="true">
+        <path
+          d="M18 72a18 18 0 0 1 3-36A35 35 0 0 1 87 26a24 24 0 0 1 36 14A16 16 0 0 1 128 72Z"
+        />
+      </svg>
+      <svg class="cloud companion" viewBox="0 0 144 72" aria-hidden="true">
+        <path
+          d="M11 72a11 11 0 0 1 0-22h13a20 20 0 0 1 29-17A29 29 0 0 1 109 43a15 15 0 0 1 20 9h5a10 10 0 0 1 0 20Z"
+        />
+      </svg>
+      <svg class="cloud second" viewBox="0 0 144 72" aria-hidden="true">
+        <path
+          d="M15 72a15 15 0 0 1 0-30h8a27 27 0 0 1 40-23A31 31 0 0 1 120 37a18 18 0 0 1 6 35Z"
+        />
+      </svg>
+      <svg
+        class="cloud second companion"
+        viewBox="0 0 144 72"
+        aria-hidden="true"
+      >
+        <path
+          d="M16 72a16 16 0 0 1 4-32A26 26 0 0 1 70 34a18 18 0 0 1 29 14h9a12 12 0 0 1 0 24Z"
+        />
+        <circle cx="136" cy="65" r="7" />
+      </svg>
+      <div class="headline">
+        <div class="tag">
+          <i aria-hidden="true"></i>★ &nbsp; All aboard! &nbsp; ★<i
+            aria-hidden="true"
+          ></i>
+        </div>
+        <svg class="bunting" aria-hidden="true"></svg>
+        <h1>
+          EO <span>is turning <b>2!</b></span>
+        </h1>
+        <a class="button" href="#rsvp">RSVP now <span>↓</span></a>
+      </div>
+      <div class="playground">
+        <svg class="bay-motion" aria-hidden="true" viewBox="0 0 1440 290">
+          <defs>
+            <radialGradient id="mist">
+              <stop stop-color="#e3f3ff" stop-opacity=".78" />
+              <stop offset=".57" stop-color="#d2e3fa" stop-opacity=".42" />
+              <stop offset="1" stop-color="#cedff7" stop-opacity="0" />
+            </radialGradient>
+            <clipPath id="crown">
+              <path
+                d="M989 32l2-14Q993 8 1011 8T1031 18L1033 32Q1011 27 989 32"
+              />
+            </clipPath>
+            <linearGradient id="aurora">
+              <stop stop-color="#53ffdd" />
+              <stop offset=".25" stop-color="#39a6ff" />
+              <stop offset=".5" stop-color="#b994ff" />
+              <stop offset=".75" stop-color="#ff9bbe" />
+              <stop offset="1" stop-color="#66eeff" />
+            </linearGradient>
+          </defs>
+          <g class="water">
+            <g
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-width="3"
+            >
+              <path
+                class="ripple"
+                d="M141 184h29m9 0h5M275 196h26M369 187h23"
+              />
+              <path
+                class="ripple"
+                d="M148 195h26M209 185h20M283 207h14M376 198h16"
+              />
+              <path
+                class="ripple"
+                d="M177 206h18m9 0h6M231 216h24M281 184h19"
+              />
+              <path
+                class="ripple"
+                d="M185 193h7m9 0h14M266 211h10M291 201h15"
+              />
+            </g>
+            <g class="sailboat">
+              <path fill="#fffdf1" d="M252 181v20h-14zM255 187v14h9z" />
+              <path fill="#26658a" d="M235 203h33l-6 6h-20z" />
+              <path
+                fill="none"
+                stroke="#e9ffff"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                d="M228 209q6-3 12 0t12 0t12 0t12 0"
+              />
+            </g>
+          </g>
+          <g class="fog" fill="url(#mist)">
+            <g class="fog-bank">
+              <ellipse cx="51" cy="122" rx="189" ry="51" />
+              <ellipse cx="160" cy="138" rx="108" ry="32" />
+              <ellipse cx="251" cy="147" rx="156" ry="23" />
+            </g>
+            <g class="fog-bank">
+              <ellipse cx="302" cy="112" rx="160" ry="45" />
+              <ellipse cx="379" cy="131" rx="116" ry="32" />
+              <ellipse cx="163" cy="160" rx="210" ry="31" />
+            </g>
+          </g>
+          <g class="tower-top">
+            <g clip-path="url(#crown)">
+              <rect
+                class="crown-lights"
+                x="989"
+                y="6"
+                width="130"
+                height="28"
+                fill="url(#aurora)"
+              />
+              <path
+                fill="none"
+                stroke="#fff"
+                stroke-opacity=".46"
+                stroke-width="1.5"
+                d="M989 15Q1011 9 1033 15M989 20Q1011 14 1033 20M989 25Q1011 19 1033 25M989 30Q1011 24 1033 30"
+              />
+            </g>
+          </g>
+        </svg>
+        <div class="city-lights" aria-hidden="true">
+          <svg class="beacons" viewBox="0 0 1440 290" fill="#ff422b">
+            <path
+              d="M91 37h7v6h-7zM116 37h7v6h-7zM325 37h7v6h-7zM350 37h7v6h-7z"
+            />
+          </svg>
+        </div>
+        <canvas
+          role="img"
+          aria-label="A blue steam engine pulls presents and a red caboose around Theodore Station. Its clock shows San Francisco time. A yellow school bus passes a hillside playground and houses behind the tracks, swinging out its stop sign, flashing its lights and folding its passenger door inward at the Muni-style Roy bus stop. Two toy fire trucks take turns driving out of the Apollo firehouse and back in."
+        ></canvas>
+        <button type="button" aria-label="Pause animation"></button>
+      </div>
+    </header>
+    <fieldset class="appearance" aria-label="Appearance">
+      <label title="Follow system appearance and San Francisco daylight">
+        <input type="radio" name="appearance" value="auto" checked />
+        <span
+          ><svg viewBox="0 0 24 24">
+            <rect x="2" y="4" width="20" height="14" rx="3" />
+            <path d="M8 21h8m-4-3v3" /></svg
+          >Auto</span
+        >
+      </label>
+      <label title="Light appearance with noon lighting">
+        <input type="radio" name="appearance" value="light" />
+        <span
+          ><svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4.5" />
+            <path
+              d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"
+            /></svg
+          >Light</span
+        >
+      </label>
+      <label title="Dark appearance with midnight lighting">
+        <input type="radio" name="appearance" value="dark" />
+        <span
+          ><svg viewBox="0 0 24 24">
+            <path d="M21.5 14A10 10 0 0 1 10 2.5 9.7 9.7 0 1 0 21.5 14Z" /></svg
+          >Dark</span
+        >
+      </label>
+    </fieldset>
+    <section class="details">
+      <div>
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="5" y="9" width="54" height="51" rx="8" fill="#e64031" />
+          <rect x="5" y="8" width="54" height="50" rx="8" fill="#ff5843" />
+          <path fill="#fffef9" d="M8 22H56V50Q56 55 51 55H13Q8 55 8 50Z" />
+          <path
+            stroke="#cbdbe3"
+            stroke-width="1.25"
+            d="M14 22V55M26 22V55M38 22V55M50 22V55M8 27H56M8 39H56M8 51H56"
+          />
+          <rect
+            x="20"
+            y="27"
+            width="24"
+            height="24"
+            rx="4"
+            fill="#ff503c"
+            stroke="#fffef9"
+            stroke-width="1.5"
+          />
+          <text
+            x="32"
+            y="45"
+            text-anchor="middle"
+            fill="white"
+            style="
+              font:
+                17px Lilita,
+                sans-serif;
+            "
+          >
+            20
+          </text>
+          <path
+            stroke="currentColor"
+            stroke-width="6"
+            stroke-linecap="round"
+            d="M19 5V15M45 5V15"
+          />
+        </svg>
+        <h2>When</h2>
+        <strong id="date"></strong>
+        <div id="time"></div>
+      </div>
+      <div>
+        <svg viewBox="0 0 64 64">
+          <ellipse cx="32" cy="55" rx="19" ry="5" fill="#a5d571" />
+          <path
+            fill="#218bd4"
+            d="M32 55Q10 33 10 24a22 22 0 1 1 44 0Q54 33 32 55"
+          />
+          <circle cx="32" cy="24" r="10" fill="white" />
+        </svg>
+        <h2>Where</h2>
+        <strong>Balboa Park</strong>
+        <div>Picnic tables near the playground</div>
+        <div>San Francisco, CA</div>
+        <a
+          id="park-map"
+          href="https://www.google.com/maps/search/?api=1&query=Balboa+Park+San+Francisco+CA"
+          >View map ↗</a
+        >
+      </div>
+      <div>
+        <svg class="bounce-house" viewBox="0 0 76 76" aria-hidden="true">
+          <defs>
+            <linearGradient id="tube">
+              <stop stop-color="#1167b3" />
+              <stop offset=".38" stop-color="#3dc9ff" />
+              <stop offset=".7" stop-color="#169ef0" />
+              <stop offset="1" stop-color="#1167b3" />
+            </linearGradient>
+            <linearGradient id="cushion" x2="0" y2="1">
+              <stop stop-color="#ff9a71" />
+              <stop offset=".36" stop-color="#ff5133" />
+              <stop offset="1" stop-color="#cf291a" />
+            </linearGradient>
+            <pattern
+              id="net"
+              width="6"
+              height="6"
+              patternUnits="userSpaceOnUse"
+            >
+              <path d="M0 0L6 6M0 6L6 0" stroke="#a0def7" stroke-width=".8" />
+            </pattern>
+            <g id="pillar">
+              <rect width="15" height="43" y="15" rx="7" fill="url(#tube)" />
+              <path
+                fill="url(#cushion)"
+                d="M0 17Q-2 14 5 5Q7.5 1 10 5Q17 14 15 17Z"
+              />
+              <rect x="-1" y="14" width="17" height="6" rx="3" fill="#ffca29" />
+              <rect
+                x="-1"
+                y="47"
+                width="17"
+                height="7"
+                rx="3.5"
+                fill="#ffca29"
+              />
+              <path
+                stroke="#a3e7ff"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                d="M4 24v10"
+              />
+            </g>
+          </defs>
+          <ellipse cx="38" cy="69" rx="34" ry="4.5" fill="#e7d9ac" />
+          <g class="inflatable">
+            <rect x="9" y="21" width="58" height="36" rx="8" fill="#235080" />
+            <rect x="9" y="23" width="58" height="30" fill="url(#net)" />
+            <path
+              d="M14 24Q38 5 62 24"
+              fill="none"
+              stroke="#ffc21a"
+              stroke-width="12"
+              stroke-linecap="round"
+            />
+            <path
+              d="M17 20Q38 5 59 20"
+              fill="none"
+              stroke="#fff289"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            />
+            <path
+              d="M26 54V41a12 12 0 0 1 24 0V54"
+              stroke="#ffb914"
+              stroke-width="6"
+              fill="#15375d"
+            />
+            <path d="M29 45h18l3 9H26Z" fill="#39bd81" />
+            <use href="#pillar" x="4" />
+            <use href="#pillar" x="57" />
+            <rect
+              x="1"
+              y="51"
+              width="74"
+              height="13"
+              rx="6.5"
+              fill="url(#cushion)"
+            />
+            <rect x="24" y="49" width="28" height="8" rx="4" fill="#ffe052" />
+            <rect x="21" y="55" width="34" height="9" rx="4.5" fill="#199cde" />
+            <rect x="18" y="61" width="40" height="9" rx="4.5" fill="#ffbe19" />
+            <path
+              stroke="#fff185"
+              stroke-width="2"
+              stroke-linecap="round"
+              d="M23 64H53"
+            />
+          </g>
+        </svg>
+        <h2>Fun &amp; food</h2>
+        <strong>Bounce house</strong>
+        <div>Food for kids &amp; adults</div>
+      </div>
+    </section>
+    <section id="rsvp">
+      <form method="post">
+        <h2>Coming aboard?</h2>
+        <p>Use the same email to update your RSVP.</p>
+        <fieldset>
+          <legend>Will you be there?</legend>
+          <div class="pair">
+            <label
+              ><input type="radio" name="going" value="yes" checked /> Yes,
+              we'll be there!</label
+            ><label
+              ><input type="radio" name="going" value="no" /> Can't make
+              it</label
+            >
+          </div>
+        </fieldset>
+        <label
+          >Your name<input
+            required
+            name="name"
+            autocomplete="name"
+            maxlength="90"
+        /></label>
+        <label
+          >Email address<input
+            required
+            type="email"
+            name="email"
+            autocomplete="email"
+            maxlength="254"
+        /></label>
+        <label
+          >Phone number (optional)<input
+            type="tel"
+            name="phone"
+            autocomplete="tel"
+            maxlength="40"
+        /></label>
+        <div class="pair" id="counts">
+          <label
+            >Adults<input
+              required
+              type="number"
+              name="adults"
+              min="1"
+              max="50"
+              value="1" /></label
+          ><label
+            >Kids<input
+              required
+              type="number"
+              name="kids"
+              min="0"
+              max="50"
+              value="1"
+          /></label>
+        </div>
+        <button type="submit" class="button">Send RSVP →</button>
+        <div role="status"></div>
+        <div id="remembered" hidden>
+          Saved in this browser.
+          <button type="button" id="forget">Clear saved details</button>
+        </div>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/app.js"></script>
+</html>

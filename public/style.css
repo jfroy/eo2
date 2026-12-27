@@ -1,0 +1,917 @@
+@font-face {
+  font-family: Lilita;
+  src: url(lilita.woff2);
+}
+@font-face {
+  font-family: Nunito;
+  src: url(nunito.woff2);
+  font-weight: 200 1000;
+}
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fff9e8, #101e34);
+  --ink: light-dark(#153859, #fff4d9);
+  --panel: light-dark(#fffdf5, #1c304b);
+  --outline: light-dark(#ecdcb5, #3f5871);
+  --night: 0;
+  --warmth: 0;
+  --lamps: 0;
+  --sky:
+    radial-gradient(
+      ellipse at var(--sun-side, 20%) 48%,
+      rgb(255 183 99 / var(--warmth)),
+      transparent 53%
+    ),
+    linear-gradient(
+      rgb(2 3 7 / var(--night)),
+      rgb(11 14 24 / var(--night)) 48%,
+      rgb(34 37 50 / var(--night))
+    ),
+    linear-gradient(#96defa, #d8f5ff 63%, #fff6cc);
+}
+:root[data-mode="light"] {
+  color-scheme: light;
+}
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  text-align: center;
+  font:
+    650 18px/1.4 Nunito,
+    sans-serif;
+}
+header {
+  position: relative;
+  overflow: hidden;
+  background: var(--sky);
+  color: #153859;
+}
+.headline {
+  position: relative;
+  z-index: 2;
+  padding-top: clamp(36px, 3vw, 60px);
+}
+.tag {
+  font: 1000 17px Nunito;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  background: #ffce37;
+  display: inline-block;
+  padding: 7px 25px;
+  position: relative;
+  border-radius: 24px;
+  transform: rotate(-3deg);
+}
+h1,
+h2 {
+  font:
+    normal 1em/0.96 Lilita,
+    sans-serif;
+  margin: 0;
+}
+h1 {
+  font-size: clamp(76px, 8.4vw, 156px);
+  letter-spacing: -0.025em;
+  margin: 10px 0 26px;
+  text-shadow: 0 0.045em #fff9e8;
+}
+h1 span {
+  display: block;
+  color: #ed422c;
+  font-size: 0.73em;
+}
+b {
+  display: inline-block;
+  transform: rotate(7deg);
+  font-weight: 400;
+  color: #ed422c;
+  font-size: 1.16em;
+}
+.button {
+  cursor: pointer;
+  display: inline-block;
+  border: none;
+  color: white;
+  background: #ec412a;
+  box-shadow: 0 6px #af2a1a;
+  text-decoration: none;
+  font: normal 24px Lilita;
+  padding: 13px 32px;
+  border-radius: 40px;
+  transition: 0.18s;
+}
+.button:hover {
+  background: #d83720;
+  transform: translateY(-2px);
+}
+.button span {
+  margin-left: 7px;
+}
+.bunting {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.tag i {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #244360;
+  box-shadow: 0 0 0 2px #ffe996;
+}
+.tag i:first-child {
+  left: 10px;
+}
+.tag i:last-child {
+  right: 10px;
+}
+.cloud {
+  position: absolute;
+  top: 23%;
+  left: -14%;
+  animation: drift 76s linear -15.2s infinite;
+  fill: color-mix(in srgb, #fffdf3, #ffc097 calc(var(--warmth) * 85%));
+  width: 12cqw;
+  height: 6cqw;
+  margin-top: -3cqw;
+  opacity: calc(1 - var(--night) * 0.86);
+}
+.second {
+  animation: drift 100s linear -62s infinite;
+  top: 20%;
+  scale: 0.77;
+}
+.cloud.companion {
+  animation-delay: -53.2s;
+  scale: 0.78;
+}
+.cloud.second.companion {
+  animation-delay: -30s;
+  scale: 0.6;
+}
+@keyframes drift {
+  to {
+    translate: 116cqw 0;
+  }
+}
+.pennant {
+  transform-origin: 0 0;
+  animation: flutter 3.6s ease-in-out infinite;
+}
+@keyframes flutter {
+  0%,
+  100% {
+    transform: skewX(calc(3deg * var(--wind))) scaleY(1);
+  }
+  22% {
+    transform: skewX(calc(23deg * var(--wind))) scaleY(0.91);
+  }
+  38% {
+    transform: skewX(calc(9deg * var(--wind))) scaleY(0.98);
+  }
+  51% {
+    transform: skewX(calc(17deg * var(--wind))) scaleY(0.94);
+  }
+  78% {
+    transform: skewX(calc(-9deg * var(--wind))) scaleY(0.99);
+  }
+}
+.confetti {
+  position: absolute;
+  width: 10px;
+  height: 23px;
+  border-radius: 7px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  .confetti {
+    animation: dance 3s infinite alternate ease-in-out;
+  }
+  @keyframes dance {
+    to {
+      translate: 0 12px;
+      rotate: 40deg;
+    }
+  }
+}
+.details {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 42px 0 50px;
+}
+.details > div + div {
+  border-left: 3px dashed var(--outline);
+}
+.details svg {
+  color: #153859;
+  width: 56px;
+}
+h2 {
+  font-size: 36px;
+  margin: 6px 0 13px;
+}
+strong {
+  font-weight: 950;
+  font-size: 21px;
+}
+a {
+  color: light-dark(#11639c, #82d7ff);
+  font-weight: 900;
+}
+#rsvp {
+  background: light-dark(#c6ecfa, #0b1628)
+    radial-gradient(light-dark(#ffffff80, #263752) 2px, transparent 2px) 0
+    0/28px 28px;
+  padding: 56px 16px;
+}
+form {
+  max-width: 585px;
+  margin: auto;
+  background: var(--panel);
+  border-radius: 30px;
+  padding: 34px;
+  box-shadow: 0 8px light-dark(#87cee7, #071122);
+}
+form h2 {
+  font-size: 46px;
+}
+p {
+  margin: 0 0 24px;
+}
+fieldset {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+label,
+legend {
+  text-align: left;
+  display: block;
+  font-size: 16px;
+  font-weight: 900;
+}
+label {
+  margin: 12px 0;
+}
+input {
+  font: inherit;
+  color: inherit;
+  accent-color: light-dark(#1570b5, #ffce37);
+}
+input:not([type="radio"]),
+.pair:first-of-type label:has(input[type="radio"]) {
+  width: 100%;
+  margin-top: 5px;
+  background: light-dark(white, #14243b);
+  border: 2px solid light-dark(#b3cfda, #546986);
+  padding: 12px;
+  border-radius: 12px;
+}
+form .pair:first-of-type label:has(:checked) {
+  border-color: #208ed4;
+  background: light-dark(#e3f5ff, #174565);
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+[hidden] {
+  display: none;
+}
+button {
+  margin-top: 15px;
+}
+[role="status"]:not(:empty) {
+  margin-top: 24px;
+  font-weight: 900;
+}
+#remembered {
+  margin-top: 16px;
+  font-size: 15px;
+}
+#forget {
+  margin: 0;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: light-dark(#11639c, #82d7ff);
+  text-decoration: underline;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+@media (max-width: 740px) {
+  .headline {
+    padding-top: clamp(38px, 11vw, 64px);
+  }
+  .tag {
+    font-size: 13px;
+  }
+  h1 {
+    font-size: min(18vw, 98px);
+  }
+  .cloud {
+    top: 36%;
+  }
+  .second {
+    top: 29%;
+  }
+  .confetti {
+    scale: 0.6;
+  }
+  .details {
+    display: block;
+    padding: 10px 28px 28px;
+  }
+  .details > div {
+    position: relative;
+    padding: 20px 0 20px 78px;
+    text-align: left;
+    max-width: 372px;
+    margin: auto;
+  }
+  .details > div + div {
+    border: 0;
+    border-top: 2px dashed var(--outline);
+  }
+  .details svg {
+    position: absolute;
+    left: 0;
+    top: 28px;
+  }
+  h2 {
+    font-size: 30px;
+    margin: 0 0 6px;
+  }
+  form {
+    padding: 26px 16px;
+  }
+  form h2 {
+    font-size: 36px;
+  }
+  fieldset .pair {
+    display: block;
+  }
+  body {
+    font-size: 16px;
+  }
+}
+@media (max-width: 740px) {
+  .confetti:nth-of-type(odd) {
+    left: 4% !important;
+  }
+  .confetti:nth-of-type(even) {
+    left: 94% !important;
+  }
+  .confetti:nth-of-type(n + 7) {
+    display: none;
+  }
+}
+.playground {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 35.6/14.1;
+  margin-top: -1.35cqw;
+}
+.playground:not(.ready) canvas {
+  background: url("/railway.webp") center bottom / 100% auto no-repeat;
+}
+.playground:before,
+.city-lights,
+.bay-motion {
+  position: absolute;
+  top: -6.3cqw;
+  left: 0;
+  width: 100%;
+}
+.playground:before,
+.city-lights {
+  content: "";
+  bottom: 0;
+  background: url("/bay.svg") center top / 100% auto no-repeat;
+}
+.playground:after {
+  position: absolute;
+  content: "";
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1.6cqw;
+  background-color: var(--paper);
+  mask: radial-gradient(80% 100% at 50% 110%, black 72%, transparent 73%) 0 0 /
+    25% 100%;
+  pointer-events: none;
+}
+.playground canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.playground button {
+  display: none;
+  position: absolute;
+  right: 1.45%;
+  bottom: 2.2cqw;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #fff9e8;
+  border: 0;
+  color: #153859;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #1538593b;
+  z-index: 1;
+}
+.playground.ready button {
+  display: grid;
+  place-items: center;
+}
+.playground button:before {
+  content: "";
+  height: 16px;
+  width: 5px;
+  border-inline: 5px solid;
+}
+.paused .playground button:before {
+  height: 0;
+  width: 0;
+  border: 9px solid transparent;
+  border-left: 14px solid;
+  margin-right: -13px;
+}
+.paused * {
+  animation-play-state: paused !important;
+}
+@media (max-width: 660px) {
+  .playground {
+    aspect-ratio: 25.4/14.4;
+    margin-top: 1vw;
+  }
+  .playground:before,
+  .city-lights,
+  .bay-motion {
+    top: 3vw;
+  }
+  .playground:not(.ready) canvas {
+    background-image: url("/railway-small.webp");
+  }
+  .playground button {
+    bottom: 1.1vw;
+    right: 1vw;
+    width: 36px;
+    height: 36px;
+  }
+  .playground button:before {
+    scale: 0.8;
+  }
+  .cloud {
+    top: 48%;
+  }
+  .second {
+    top: 42%;
+  }
+}
+
+@media (min-width: 661px) {
+  .confetti {
+    z-index: 0;
+    pointer-events: none;
+  }
+  .playground {
+    z-index: 1;
+    pointer-events: none;
+  }
+  .playground button {
+    pointer-events: auto;
+  }
+}
+@media (min-width: 661px) and (max-width: 960px) {
+  .details strong {
+    font-size: 19px;
+  }
+}
+
+/* A little give at the base, then a short hop and a soft landing. */
+.bounce-house {
+  overflow: visible;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .inflatable {
+    transform-origin: 50% 92%;
+    animation: hop 4.2s ease-in-out infinite;
+  }
+  header.paused ~ .details .inflatable {
+    animation-play-state: paused;
+  }
+}
+@keyframes hop {
+  0%,
+  68%,
+  90%,
+  100% {
+    transform: none;
+  }
+  72% {
+    transform: scale(1.035, 0.94);
+  }
+  78% {
+    transform: translateY(-5px) scale(0.98, 1.025);
+  }
+  84% {
+    transform: scale(1.035, 0.95);
+  }
+  87% {
+    transform: scale(0.99, 1.02);
+  }
+}
+
+.appearance {
+  display: flex;
+  position: relative;
+  z-index: 3;
+  width: max-content;
+  margin: -7px auto 0;
+  padding: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 32px;
+  box-shadow:
+    0 3px 0 var(--outline),
+    0 4px 14px #0b24461a;
+}
+.appearance label {
+  margin: 0;
+  position: relative;
+}
+.appearance input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  margin: 0;
+}
+.appearance span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  line-height: 1;
+  padding: 11px 16px;
+  border-radius: 26px;
+}
+.appearance svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.appearance input:checked + span {
+  background: #ffce37;
+  color: #153859;
+}
+.appearance input:focus-visible + span {
+  outline: 3px solid #359aff;
+  outline-offset: 2px;
+}
+.appearance input:hover + span {
+  box-shadow: inset 0 0 0 2px #ffce3780;
+}
+@media (min-width: 741px) {
+  .appearance {
+    position: absolute;
+    top: clamp(118px, 11.5vw, 198px);
+    right: 3.6vw;
+    margin: 0;
+  }
+  .appearance span {
+    padding: 10px clamp(9px, 1vw, 16px);
+    font-size: 14px;
+  }
+}
+/* Size the title around the space left by the full railway. On very wide
+   windows, center the scene at its natural proportions with room for controls. */
+@media (min-width: 741px) and (min-aspect-ratio: 6/5) {
+  main {
+    /* Canvas aspect ratio, less the 1.35% overlap with the title. */
+    --rail-height: calc(14.1 / 35.6 - 0.0135);
+    --available: calc(100dvh - 10px);
+    --min-title: 190px;
+    --scene-width: clamp(
+      741px,
+      min(100vw, 178dvh),
+      (var(--available) - var(--min-title)) / var(--rail-height)
+    );
+    --intro-height: clamp(
+      var(--min-title),
+      var(--available) - var(--scene-width) * var(--rail-height),
+      clamp(301px, 130px + var(--scene-width) * 0.18, 467px)
+    );
+  }
+  header {
+    width: var(--scene-width);
+    max-width: 100%;
+    margin-inline: auto;
+    container-type: inline-size;
+  }
+  .headline {
+    container-type: size;
+    height: var(--intro-height);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .tag {
+    margin-top: 8.5cqh;
+    font-size: clamp(12px, 5.5cqh, 17px);
+    padding-block: clamp(4px, 2cqh, 7px);
+  }
+  h1 {
+    font-size: min(8.4cqw, 156px, 46cqh - 39px);
+    margin: auto 0;
+  }
+  header .button {
+    font-size: clamp(18px, 7.5cqh, 24px);
+    padding-block: clamp(10px, 4cqh, 13px);
+  }
+  .appearance {
+    top: calc(var(--intro-height) * 0.375);
+    right: calc(50% - var(--scene-width) * 0.464);
+  }
+  .appearance span {
+    padding-block: clamp(7px, var(--intro-height) * 0.038, 10px);
+  }
+}
+@media (min-width: 741px) and (max-width: 860px) {
+  .appearance svg {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .appearance {
+    margin-top: 5px;
+  }
+  .appearance span {
+    padding: 12px 13px;
+    font-size: 14px;
+  }
+}
+.after-dark h1 {
+  color: #fff5cb;
+  text-shadow:
+    0 0.045em #102143,
+    0 0 22px #ffc45d33;
+}
+.after-dark h1 span,
+.after-dark h1 b {
+  color: #ff7962;
+}
+.after-dark .bunting > g > path:first-child {
+  stroke: #ffe3a7;
+}
+.after-dark .tag {
+  box-shadow: 0 0 25px #ffcf5844;
+}
+.stars {
+  position: absolute;
+  inset: 0;
+  opacity: var(--night);
+  background: url("/stars.svg") center top/530px auto repeat;
+}
+.stars:after {
+  content: "";
+  position: absolute;
+  left: 21%;
+  transform: translateY(calc((1 - var(--night)) * 95%));
+  top: 18%;
+  width: clamp(32px, 4.5cqw, 94px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 65% 28%, transparent 48%, #fff6c4 49%);
+  filter: drop-shadow(0 0 10px #ffdf7f91);
+}
+@media (min-width: 1600px), (min-width: 741px) and (min-aspect-ratio: 3/2) {
+  .stars:after {
+    left: 16%;
+    top: min(18%, 240px);
+  }
+}
+@media (max-width: 740px) {
+  .stars:after {
+    left: 12%;
+    top: 21%;
+  }
+  .stars {
+    background-size: 355px;
+  }
+}
+.fog {
+  opacity: calc(var(--night) * 0.66);
+}
+.fog-bank {
+  animation: fog 28s ease-in-out infinite alternate -10s;
+}
+.fog-bank:nth-child(2) {
+  animation-duration: 37s;
+  animation-delay: -34s;
+}
+@keyframes fog {
+  from {
+    transform: translate(-80px, 8px);
+    opacity: 0.54;
+  }
+  to {
+    transform: translate(66px, -7px);
+    opacity: 0.93;
+  }
+}
+.tower-top {
+  opacity: calc(0.26 + var(--lamps) * 0.74);
+  filter: drop-shadow(0 0 6px rgb(100 195 255 / var(--lamps)));
+}
+.crown-lights {
+  animation: aurora 6s ease-in-out infinite alternate -1.8s;
+}
+@keyframes aurora {
+  to {
+    transform: translateX(-86px);
+  }
+}
+.water {
+  color: color-mix(in srgb, #efffff, #ffdb90 calc(var(--lamps) * 100%));
+  opacity: calc(1 - var(--night) * 0.35);
+}
+.ripple {
+  stroke-dasharray: 30 30;
+  animation: ripple 4.8s ease-in-out infinite alternate;
+}
+.ripple:nth-child(2) {
+  animation-delay: -3.2s;
+  animation-duration: 3.7s;
+}
+.ripple:nth-child(3) {
+  animation-delay: -1.8s;
+  animation-duration: 3.1s;
+}
+.ripple:nth-child(4) {
+  animation-delay: -4s;
+  animation-duration: 2.6s;
+}
+@keyframes ripple {
+  0% {
+    stroke-dasharray: 11 30;
+    transform: translate(-7px, -1px);
+    opacity: 0.28;
+  }
+  50% {
+    stroke-dasharray: 30 30;
+    opacity: 0.94;
+  }
+  100% {
+    stroke-dasharray: 14 30;
+    transform: translate(7px, 1px);
+    opacity: 0.36;
+  }
+}
+.sailboat {
+  transform-origin: 252px 207px;
+  animation: bob 4.6s ease-in-out infinite;
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(1.5px) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-1.5px) rotate(4deg);
+  }
+}
+.playground:before {
+  filter: sepia(calc(var(--warmth) * 0.48))
+    brightness(calc(1 - var(--night) * 0.53 - var(--warmth) * 0.13))
+    saturate(calc(1 - var(--night) * 0.19))
+    hue-rotate(calc(var(--night) * 30deg));
+}
+.city-lights {
+  background-image: url("/bay-lights.svg");
+  opacity: var(--lamps);
+}
+.after-dark .playground:not(.ready) canvas {
+  background-image: url("/railway-night.webp");
+}
+@media (max-width: 660px) {
+  .after-dark .playground:not(.ready) canvas {
+    background-image: url("/railway-night-small.webp");
+  }
+}
+
+.stars i {
+  position: absolute;
+  width: clamp(6px, 0.87cqw, 14px);
+  aspect-ratio: 1;
+  background: #fff6c8;
+  clip-path: polygon(
+    50% 0,
+    62% 36%,
+    100% 50%,
+    62% 64%,
+    50% 100%,
+    38% 64%,
+    0 50%,
+    38% 36%
+  );
+  animation: twinkle ease-in-out infinite;
+}
+.stars i:nth-child(even) {
+  width: clamp(4px, 0.54cqw, 8px);
+  background: #def2ff;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.9);
+  }
+  32% {
+    opacity: 0.22;
+    transform: scale(0.55);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  80% {
+    opacity: 0.59;
+    transform: scale(0.82);
+  }
+}
+.beacons {
+  display: block;
+  width: 100%;
+  animation: beacon 2.4s ease-in-out infinite;
+}
+.beacons path {
+  filter: drop-shadow(0 0 3px red) drop-shadow(0 0 6px #ff3b13);
+}
+@keyframes beacon {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  48%,
+  70% {
+    opacity: 0.16;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body,
+  .playground:after,
+  .appearance,
+  .appearance span,
+  .details a,
+  .details > div,
+  #rsvp,
+  form,
+  form input,
+  form label {
+    transition:
+      background-color 0.48s,
+      color 0.48s,
+      box-shadow 0.48s,
+      border-color 0.48s;
+  }
+  h1,
+  h1 span,
+  h1 b,
+  .tag,
+  .bunting > g > path:first-child {
+    transition:
+      color 0.28s,
+      text-shadow 0.28s,
+      box-shadow 0.28s,
+      stroke 0.28s;
+  }
+}

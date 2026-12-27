@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 290" fill="#ffda87">
+<defs>
+ <path id="window" d="M0 0h9v15h-9z"/>
+ <pattern id="lit-office" width="36" height="36" patternUnits="userSpaceOnUse">
+   <path fill="#ffe494" d="M2 2h5v4H2zM11 2h5v4h-5zM29 11h5v4h-5zM2 20h5v4H2zM20 29h5v4h-5z"/>
+   <path fill="#f3faff" d="M20 11h5v4h-5zM11 29h5v4h-5z"/>
+ </pattern>
+ <g id="lamps">
+ <path fill="url(#lit-office)" d="M872 160V143H909V123H940V148H962V71H983V158H1043V81H1070V112H1080V121L1040 163ZM1162 99V82H1197V96ZM1200 84V50H1231V88Z"/>
+ <path fill="url(#lit-office)" d="M992 39H1030L1036 151H986ZM1125 60H1139L1150 103L1112 131Z"/>
+ <path fill="#ffeec6" opacity=".86" d="M1124 59L1132 19L1140 59Z"/>
+ <path stroke="#c8f2ff" stroke-width="2" opacity=".85" d="M1125 59L1132 19L1140 59M990 34Q1011 29 1032 34" fill="none"/>
+ <circle cx="1132" cy="19" r="2.5" fill="#ffb483"/>
+ <path fill="none" stroke="#ffe4a8" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 13" d="M1 141Q55 125 107 47Q224 210 341 47Q393 125 461 154M61 159H455"/>
+ <use href="#window" x="1069" y="165"/><use href="#window" x="1084" y="165"/>
+ <use href="#window" x="1129" y="148"/><use href="#window" x="1159" y="148"/>
+ <use href="#window" x="1204" y="132"/><use href="#window" x="1219" y="132"/>
+ <use href="#window" x="1249" y="116"/><use href="#window" x="1279" y="116"/>
+ <use href="#window" x="1324" y="100"/><use href="#window" x="1339" y="100"/>
+ <use href="#window" x="1369" y="84"/><use href="#window" x="1384" y="84"/>
+ </g>
+ <filter id="glow"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+<use href="#lamps" filter="url(#glow)"/><use href="#lamps"/>
+</svg>
