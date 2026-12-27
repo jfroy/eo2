@@ -7,6 +7,10 @@ import { vertex, fragment, filter } from "./trace.js";
 // hard edges. Decals, glass, steam and lamp sprites retain their own shaders.
 const resolve = `
 if (rayEnabled) {
+  #ifdef MATTE_WOOD
+    // Retain a faint highlight only while the ray pass is active.
+    outgoingLight-=.9*reflectedLight.directSpecular;
+  #endif
   vec2 rayUV = gl_FragCoord.xy / viewportSize;
   vec2 size = vec2(textureSize(rayNormals,0));
   vec2 center=rayUV*size-.5;
