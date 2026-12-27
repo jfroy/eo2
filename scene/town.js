@@ -241,7 +241,17 @@ function band(g, path, from, to, depth, y, c) {
   geometry.computeVertexNormals();
   part(g, geometry, c, 0, 0, 0);
 }
-function track(ground, path) {
+// Keep the bed, grooves and puzzle joints together so they all have the
+// same soft, unfinished wood surface, independent of their stain colour.
+const trackWood = new T.MeshPhongMaterial({
+  vertexColors: true,
+  specular: 0x100e0b,
+  shininess: 5,
+});
+trackWood.defines = { MATTE_WOOD: 1 };
+
+function track(parent, path) {
+  const ground = group(parent);
   band(ground, path, -0.94, 0.94, 0.22, 0.189, 0xd7883b);
   band(ground, path, -0.94, 0.94, 0.07, 0.247, maple);
   for (const s of [-1, 1]) {
@@ -275,6 +285,7 @@ function track(ground, path) {
     box(seam, maple, 0.105, 0.01, 0, 0.23, 0.01, 0.089);
     cyl(seam, maple, 0.28, 0.013, 0, 0.127, 0.01);
   }
+  bake(ground, trackWood);
 }
 function street(p) {
   band(p, road, -1.29, 1.29, 0.08, 0.061, ivory);

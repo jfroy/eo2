@@ -77,7 +77,7 @@ export function rod(p, c, a, b, r) {
 }
 
 // Bake fixed parts of each toy into one mesh. Hinges, wheels and shutters stay independent.
-export function bake(g) {
+export function bake(g, material = paint) {
   const parts = [];
   const geometries = [],
     remove = [];
@@ -100,7 +100,7 @@ export function bake(g) {
   });
   if (!geometries.length) return;
   for (const m of remove) m.removeFromParent();
-  const model = new T.Mesh(mergeGeometries(geometries), paint);
+  const model = new T.Mesh(mergeGeometries(geometries), material);
   if (preview) bindParts(model, parts);
   model.castShadow = model.receiveShadow = true;
   g.add(model);

@@ -26,8 +26,11 @@ if (rayEnabled) {
     weight+=w;
   }
   if(weight>.01){
-    glossy/=weight;
     bounce/=weight;
+    outgoingLight*=1.-.68*bounce.a;
+    outgoingLight+=diffuseColor.rgb*bounce.rgb*.59;
+    #ifndef MATTE_WOOD
+    glossy/=weight;
     // Matte grass and foliage, polished paint, metal and lacquered wood.
     float green=step(max(diffuseColor.r,diffuseColor.b)*1.22,diffuseColor.g);
     float grazing=pow(1.-max(0.,dot(normal,vec3(0.,0.,1.))),4.);
@@ -38,9 +41,8 @@ if (rayEnabled) {
     float sheen=mix(.045+.22*grazing,.008,green);
     sheen+=.24*pavement+.14*wood+.28*glass;
     glossy*=mix(vec3(.57)+.43*albedo,vec3(1.),max(glass,pavement));
-    outgoingLight*=1.-.68*bounce.a;
-    outgoingLight+=diffuseColor.rgb*bounce.rgb*.59;
     outgoingLight=mix(outgoingLight,glossy,sheen);
+    #endif
   }
 }
 `;
