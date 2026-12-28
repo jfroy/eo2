@@ -257,3 +257,88 @@ test("Suppressed recipient is marked failed and the remaining batch returns to d
     ],
   );
 });
+
+test("Corrections replace only the active failure and retain the attempt for limits and duplicate checks", async (t) => {
+  const { DB, run, api, list, mail, tick, add } = await fixture(t);
+  const [id, other] = await add(2);
+  await run({ action: "queue", ids: [id] });
+  await tick();
+  DB.prepare("UPDATE invitations SET delivery_status='failed' WHERE id=?")
+    .bind(id)
+    .run();
+  DB.prepare(
+    "INSERT INTO rsvps(email,name,going,adults,kids) VALUES('reply@example.org','Reply','yes',1,1)",
+  ).run();
+  const correct = {
+    action: "correct",
+    id,
+    email: "corrected@example.org",
+    name: "Leo",
+  };
+  for (const email of [
+    "bad",
+    "USER0@example.org",
+    "user1@example.org",
+    "reply@example.org",
+  ]) {
+    assert.equal((await api({ ...correct, email })).status, 400);
+    assert.equal((await list()).length, 2);
+    assert.equal(
+      (await list()).find((r) => r.id === id).delivery_status,
+      "failed",
+    );
+  }
+  assert.equal((await api({ ...correct, id: other })).status, 400);
+  assert.deepEqual(await run(correct), { corrected: true });
+  assert.equal(
+    (await api({ ...correct, email: "stale@example.org" })).status,
+    400,
+  );
+  assert.equal((await api({ action: "archive", id })).status, 400);
+  assert.equal(
+    (await api({ action: "add", email: "user0@example.org" })).status,
+    400,
+  );
+  assert.equal(
+    (await run({ action: "import", csv: "email\nuser0@example.org" })).skipped,
+    1,
+  );
+  const rows = await list();
+  assert.equal(rows.length, 2);
+  assert.ok(!rows.some((r) => r.id === id));
+  const draft = rows.find((r) => r.email === correct.email);
+  assert.equal(draft.name, correct.name);
+  assert.equal(draft.state, "draft");
+  assert.equal(draft.delivery_status, null);
+  assert.equal((await run()).remaining, 39);
+  await tick();
+  assert.equal(mail.length, 1);
+});
+
+test("Remove archives only confirmed failures, including failures with an RSVP", async (t) => {
+  const { DB, run, api, list, mail, add } = await fixture(t);
+  const ids = await add(7);
+  DB.prepare(
+    "UPDATE invitations SET state='sent',attempted_at=unixepoch(),delivery_status=CASE id WHEN 1 THEN 'failed' WHEN 2 THEN 'delivered' WHEN 3 THEN 'deferred' END WHERE id<=4",
+  ).run();
+  DB.prepare("UPDATE invitations SET state='check' WHERE id=5").run();
+  DB.prepare("UPDATE invitations SET state='queued' WHERE id=6").run();
+  DB.prepare(
+    "INSERT INTO rsvps(email,name,going,adults,kids) VALUES('user0@example.org','Reply','yes',1,1)",
+  ).run();
+  const before = (await run()).remaining;
+  for (const id of ids) {
+    assert.equal(
+      (await api({ action: "correct", id, email: "new@example.org" })).status,
+      400,
+    );
+    if (id !== 1)
+      assert.equal((await api({ action: "archive", id })).status, 400);
+  }
+  assert.equal((await api({ action: "archive", id: 1 }, "")).status, 401);
+  assert.deepEqual(await run({ action: "archive", id: 1 }), { archived: true });
+  assert.equal((await list()).length, 6);
+  assert.equal((await run()).remaining, before);
+  assert.equal(DB.prepare("SELECT count(*) n FROM rsvps").first().n, 1);
+  assert.equal(mail.length, 0);
+});

@@ -989,8 +989,12 @@ footer {
 .invite-who small {
   display: block;
 }
+.failure-actions {
+  display: flex;
+  gap: 6px;
+}
 .correct-address,
-.remove-draft {
+.remove-invite {
   border: 0;
   color: var(--red);
   font-size: 14px;
@@ -1113,13 +1117,13 @@ footer {
   #send-review iframe {
     height: 520px;
   }
-}
-
-@media (max-width: 360px) {
-  #invite-list li:has(.correct-address) .badge {
-    grid-column: 1 / 3;
+  #invite-list li:has(.failure-actions) > * {
+    grid-column: 1 / -1;
   }
-  .correct-address {
+  .failure-actions {
+    justify-content: space-between;
+  }
+  .failure-actions button {
     padding-inline: 0;
   }
 }

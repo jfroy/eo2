@@ -15,6 +15,7 @@ export async function listInvitations(db) {
     .prepare(
       `SELECT i.id,i.email,i.name,i.state,i.sent_at,i.attempted_at,i.delivery_status,r.going
  FROM invitations i LEFT JOIN rsvps r ON i.email=r.email
+ WHERE i.archived_at IS NULL
  ORDER BY i.queued_at IS NOT NULL,i.queued_at,i.id`,
     )
     .all();
@@ -121,8 +122,52 @@ async function add(db, guests) {
   return { added: result.meta.changes };
 }
 
+const activeFailure =
+  "id=? AND delivery_status='failed' AND archived_at IS NULL";
+
+async function correctAddress(db, data) {
+  if (!Number.isSafeInteger(data.id)) return stale;
+  const guest = recipient(data);
+  if (guest.error) return guest;
+  // D1 runs the batch in one transaction. Only archive the failure if the
+  // preceding INSERT actually created a draft, including on a duplicate race.
+  const [insert] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO invitations(email,name)
+      SELECT ?,? FROM invitations i WHERE ${activeFailure} AND i.email<>?
+      AND NOT EXISTS(SELECT 1 FROM rsvps WHERE email IN (i.email,?))
+      ON CONFLICT(email) DO NOTHING`,
+      )
+      .bind(guest.email, guest.name, data.id, guest.email, guest.email),
+    db
+      .prepare(
+        `UPDATE invitations SET archived_at=unixepoch()
+      WHERE ${activeFailure} AND changes()=1`,
+      )
+      .bind(data.id),
+  ]);
+  if (insert.meta.changes) return { corrected: true };
+  return {
+    error:
+      "Use a different address. If the correct address is already on the invitation or RSVP list, cancel and choose Remove on the failed invitation.",
+  };
+}
+
 export async function changeInvitations(db, host, data) {
   switch (data?.action) {
+    case "correct":
+      return correctAddress(db, data);
+    case "archive": {
+      if (!Number.isSafeInteger(data.id)) return stale;
+      const result = await db
+        .prepare(
+          `UPDATE invitations SET archived_at=unixepoch() WHERE ${activeFailure}`,
+        )
+        .bind(data.id)
+        .run();
+      return result.meta.changes ? { archived: true } : stale;
+    }
     case "add": {
       const guest = recipient(data);
       if (guest.error) return guest;

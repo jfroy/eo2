@@ -276,16 +276,42 @@ try {
     await page.inputValue("#add-invite [name=email]"),
     "alex@example.org",
   );
+  await page.fill("#add-invite [name=email]", "jo@example.org");
+  await click("#add-invite .primary");
+  await page.locator("#add-invite .error:not(:empty)").waitFor();
   await page.fill("#add-invite [name=email]", "corrected@example.org");
   await click("#add-invite .primary");
   await page.getByText("Draft saved. No email sent.").waitFor();
   assert.equal(
     await page.locator('#invite-list [data-state="failed"]').count(),
-    1,
+    0,
   );
+  assert.equal(await page.textContent("#invite-count"), "3");
+  assert.equal(await page.isHidden("#failed-mail"), true);
+  await page.getByText("corrected@example.org", { exact: true }).waitFor();
   assert.equal(
     await page.locator('#invite-list [data-state="draft"]').count(),
     1,
+  );
+  await DB.prepare(
+    "UPDATE invitations SET delivery_status='failed' WHERE state='sent' AND delivery_status IS NULL",
+  ).run();
+  await click("#invite-refresh");
+  await page.locator(".failure-actions .remove-invite").waitFor();
+  page.once("dialog", (d) => d.dismiss());
+  await click(".failure-actions .remove-invite");
+  assert.equal(await page.textContent("#invite-count"), "3");
+  page.once("dialog", (d) => d.accept());
+  await click(".failure-actions .remove-invite");
+  await page.getByText("Failed invitation removed.").waitFor();
+  assert.equal(await page.textContent("#invite-count"), "2");
+  assert.equal(await page.isHidden("#failed-mail"), true);
+  assert.equal(
+    await page.locator('#invite-list [data-state="delivered"]').count(),
+    1,
+  );
+  console.log(
+    "Duplicate correction, failed invitation replacement, cancellation and removal passed",
   );
   await page.setViewportSize({ width: 1280, height: 960 });
   await click("#show-rsvps");

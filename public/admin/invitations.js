@@ -42,6 +42,7 @@ export function setupInvitations({
     file = $("#invite-file");
   const selected = new Set();
   let rows = [],
+    correctingId,
     remaining = 0,
     staged,
     reviewed = [];
@@ -94,14 +95,37 @@ export function setupInvitations({
           "Submitted " + formatDate.format(g.sent_at * 1000) + " PT",
         ),
       );
-    if (state === "failed" && !reply) {
-      const correct = item("button", "Correct address", "correct-address");
-      correct.setAttribute("aria-label", "Correct address for " + g.email);
-      correct.onclick = () => editDraft(g);
-      li.append(correct);
+    if (state === "failed") {
+      const actions = item("div", "", "failure-actions");
+      if (!reply) {
+        const correct = item("button", "Correct address", "correct-address");
+        correct.setAttribute("aria-label", "Correct address for " + g.email);
+        correct.onclick = () => editDraft(g);
+        actions.append(correct);
+      }
+      const remove = item("button", "Remove", "remove-invite");
+      remove.setAttribute(
+        "aria-label",
+        "Remove failed invitation for " + g.email,
+      );
+      remove.onclick = () => {
+        if (
+          confirm(
+            "Remove the failed invitation for " +
+              g.email +
+              " from this list? Other invitations and RSVPs will stay unchanged.",
+          )
+        )
+          change(
+            { action: "archive", id: g.id },
+            () => "Failed invitation removed.",
+          );
+      };
+      actions.append(remove);
+      li.append(actions);
     }
     if (draft) {
-      const remove = item("button", "Remove", "remove-draft");
+      const remove = item("button", "Remove", "remove-invite");
       remove.setAttribute("aria-label", "Remove draft for " + g.email);
       remove.onclick = () => {
         if (confirm("Remove " + g.email + " from the invitation list?"))
@@ -199,6 +223,8 @@ export function setupInvitations({
   function editDraft(guest) {
     const form = $("#add-invite");
     form.reset();
+    correctingId = guest?.id;
+    form.querySelector(".error").textContent = "";
     $("#guest-heading").textContent = guest ? "Correct address" : "Add guest";
     $("#correction-note").hidden = !guest;
     if (guest) {
@@ -210,8 +236,11 @@ export function setupInvitations({
   $("#invite-add").onclick = () => editDraft();
   $("#add-invite").onsubmit = (e) => {
     e.preventDefault();
+    const guest = Object.fromEntries(new FormData(e.target));
     change(
-      { ...Object.fromEntries(new FormData(e.target)), action: "add" },
+      correctingId == null
+        ? { ...guest, action: "add" }
+        : { ...guest, action: "correct", id: correctingId },
       () => "Draft saved. No email sent.",
     );
   };
