@@ -6,15 +6,18 @@ import worker, { confirmation } from "./worker.js";
 import { date, time } from "./public/party.js";
 import { randomBytes } from "node:crypto";
 
-test("Theodore Express tickets keep RSVP details readable without artwork", () => {
+test("The EO Express tickets keep RSVP details readable without artwork", () => {
   const guest = { email: "guest@example.org", adults: 1, kids: 2 };
   const yes = confirmation({ ...guest, going: "yes" });
   const no = confirmation({ ...guest, going: "no" });
-  for (const { html, text } of [yes, no]) {
+  for (const { subject, html, text } of [yes, no]) {
+    assert.match(subject, /^EO turns 2!/);
+    assert.doesNotMatch(subject + html + text, /Theodore/);
+    assert.match(html, /EO’s 2nd birthday/);
     assert.ok(html.includes('href="https://theodore.lesroy.net/#rsvp"'));
     for (const body of [html.replace(/<[^>]*>/g, ""), text]) {
       for (const detail of [
-        "Theodore Express",
+        "The EO Express",
         date,
         time,
         "Balboa Park",

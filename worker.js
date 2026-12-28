@@ -88,14 +88,14 @@ async function openReply(secret, token) {
 }
 
 export function confirmation({ email, going, adults, kids }, token) {
+  const trainName = "The EO Express";
+  const birthday = "EO’s 2nd birthday";
   const attending = going === "yes";
   const title = attending ? "All aboard!" : "We’ll miss you!";
   const count = (n, s) => n + " " + s + (n === 1 ? "" : "s");
   const passengers = count(adults, "adult") + " and " + count(kids, "kid");
   const summary = attending
-    ? "Your RSVP for Theodore’s 2nd birthday is confirmed for " +
-      passengers +
-      "."
+    ? `Your RSVP for ${birthday} is confirmed for ${passengers}.`
     : "We saved your reply as unable to attend. Thanks for letting us know!";
   const url = "https://theodore.lesroy.net/#rsvp" + (token ? "=" + token : "");
   const update = token
@@ -108,9 +108,9 @@ export function confirmation({ email, going, adults, kids }, token) {
   return {
     from: "theodore@party.lesroy.net",
     to: [email],
-    subject: "Theodore turns 2! 🚂 Your RSVP confirmation",
+    subject: "EO turns 2! 🚂 Your RSVP confirmation",
     text: [
-      "Theodore Express — " + title,
+      trainName + " — " + title,
       summary,
       date,
       time,
@@ -127,7 +127,7 @@ export function confirmation({ email, going, adults, kids }, token) {
   <meta name="x-apple-disable-message-reformatting">
   <meta name="color-scheme" content="light dark">
   <meta name="supported-color-schemes" content="light dark">
-  <title>Theodore Express · RSVP confirmation</title>
+  <title>${trainName} · RSVP confirmation</title>
   <style>
     :root {color-scheme:light dark;supported-color-schemes:light dark}
     a[x-apple-data-detectors] {color:inherit !important;text-decoration:none !important}
@@ -157,7 +157,7 @@ export function confirmation({ email, going, adults, kids }, token) {
     <table ${table} width="100%">
       <tr>
         <td width="10%" align="center" aria-hidden="true" style="font:20px Arial;color:#ffce37">★</td>
-        <td class="nameplate" align="center" style="font:900 21px/26px ${bodyFont};color:#fff9e8;letter-spacing:3px;text-transform:uppercase">Theodore Express</td>
+        <td class="nameplate" align="center" style="font:900 21px/26px ${bodyFont};color:#fff9e8;letter-spacing:2px">${trainName}</td>
         <td width="10%" align="center" aria-hidden="true" style="font:20px Arial;color:#ffce37">★</td>
       </tr>
     </table>
@@ -172,7 +172,7 @@ export function confirmation({ email, going, adults, kids }, token) {
   </td></tr>
   <tr><td class="ticket-paper ticket-ink" bgcolor="#fff9e8" align="center" style="padding:16px 12px 18px;font:bold 18px/26px ${bodyFont};color:#153859">
     <h1 class="headline" style="margin:0 0 2px;font:900 40px/46px 'Trebuchet MS',${bodyFont};color:#cd321e">${title}</h1>
-    Theodore’s 2nd birthday
+    ${birthday}
   </td></tr>
   <tr><td class="inset ticket-paper" bgcolor="#fff9e8" style="padding:0 28px 4px">
     <table ${table} width="100%">

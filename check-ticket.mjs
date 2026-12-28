@@ -45,6 +45,10 @@ try {
       colorScheme: dark && theme !== "outlook" ? "dark" : "light",
     });
     await page.setContent(message);
+    assert.equal(
+      await page.locator(".nameplate").innerText(),
+      "The EO Express",
+    );
     const button = page.getByRole("link", { name: "Update RSVP →" });
     assert.equal(await button.getAttribute("href"), text.split("\n").at(-1));
     assert.ok((await button.boundingBox()).height >= 48);
