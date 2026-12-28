@@ -7,15 +7,40 @@ const label =
   "font:bold 12px/18px 'Courier New',monospace;letter-spacing:1.5px;color:#385570;text-transform:uppercase";
 const value = "font:bold 18px/24px " + bodyFont + ";color:#153859";
 
+// Keep the same palette for clients that use media queries and Outlook's
+// dark-mode attributes. Inline styles below are the standalone light ticket.
+const nightTicket = {
+  "ticket-page": "background-color:#101e34 !important",
+  "ticket-paper": "background-color:#1c304b !important",
+  "ticket-ink": "color:#fff4d9 !important",
+  "ticket-label": "color:#bed2ea !important",
+  "ticket-line": "border-color:#456080 !important",
+  "ticket-stub": "background-color:#284364 !important",
+  "ticket-gold": "color:#ffce37 !important",
+  "ticket-dash": "border-top-color:#ffce37 !important",
+  "ticket-bar": "border-left-color:#ffce37 !important",
+  "ticket-button":
+    "background-color:#ec412a !important;color:#fffdf9 !important",
+  headline: "color:#ff7962 !important",
+  "day-train": "display:none !important",
+  "night-train": "display:block !important;max-height:none !important",
+};
+const nightStyles = Object.entries(nightTicket)
+  .map(([name, css]) => `.${name} {${css}}`)
+  .join("\n");
+const outlookStyles = Object.entries(nightTicket)
+  .map(([name, css]) => `[data-ogsc] .${name}, [data-ogsb] .${name} {${css}}`)
+  .join("\n");
+
 // Two quarter circles at each edge form the ticket's tear-off notches.
 function perforation(bottom) {
   const notch = (left) => {
     const corner =
       "border-" + (bottom ? "bottom" : "top") + (left ? "-right" : "-left");
-    return `<td width="14" height="14" style="font-size:0;line-height:0"><div style="height:14px;background-color:#d5eff9;${corner}-radius:14px">&nbsp;</div></td>`;
+    return `<td width="14" height="14" style="font-size:0;line-height:0"><div class="ticket-page" style="height:14px;background-color:#d5eff9;${corner}-radius:14px">&nbsp;</div></td>`;
   };
-  return `<tr aria-hidden="true" bgcolor="${bottom ? "#ffce37" : "#fff9e8"}">
-    ${notch(true)}<td style="font-size:0;line-height:0;${bottom ? "border-top:2px dashed #153859" : ""}">&nbsp;</td>${notch(false)}
+  return `<tr aria-hidden="true" class="${bottom ? "ticket-stub" : "ticket-paper"}" bgcolor="${bottom ? "#ffce37" : "#fff9e8"}">
+    ${notch(true)}<td class="ticket-dash" style="font-size:0;line-height:0;${bottom ? "border-top:2px dashed #153859" : ""}">&nbsp;</td>${notch(false)}
   </tr>`;
 }
 
@@ -23,7 +48,7 @@ function perforation(bottom) {
 const barcode = [2, 1, 4, 2, 1, 3, 1, 5, 2, 1, 3, 3, 1, 2, 4, 1, 1, 3]
   .map(
     (w) =>
-      `<td height="23" width="2" style="border-left:${w}px solid #153859;font-size:0;line-height:0">&nbsp;</td>`,
+      `<td class="ticket-bar" height="23" width="2" style="border-left:${w}px solid #153859;font-size:0;line-height:0">&nbsp;</td>`,
   )
   .join("");
 
@@ -100,7 +125,17 @@ export function confirmation({ email, going, adults, kids }, token) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="x-apple-disable-message-reformatting">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
   <title>Theodore Express · RSVP confirmation</title>
+  <style>
+    :root {color-scheme:light dark;supported-color-schemes:light dark}
+    a[x-apple-data-detectors] {color:inherit !important;text-decoration:none !important}
+    @media (prefers-color-scheme: dark) {
+      ${nightStyles}
+    }
+    ${outlookStyles}
+  </style>
   <style>
     @media only screen and (max-width:500px) {
       .outer {padding:14px 8px !important}
@@ -112,9 +147,9 @@ export function confirmation({ email, going, adults, kids }, token) {
     }
   </style>
 </head>
-<body style="margin:0;padding:0;background-color:#d5eff9">
+<body class="ticket-page" style="margin:0;padding:0;background-color:#d5eff9">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${summary}</div>
-<table ${table} width="100%" bgcolor="#d5eff9">
+<table ${table} class="ticket-page" width="100%" bgcolor="#d5eff9">
 <tr><td class="outer" align="center" style="padding:28px 12px">
 <!--[if mso]><table role="presentation" width="540" align="center"><tr><td><![endif]-->
 <table ${table} width="100%" style="max-width:540px">
@@ -127,14 +162,21 @@ export function confirmation({ email, going, adults, kids }, token) {
       </tr>
     </table>
   </td></tr>
-  <tr><td bgcolor="#fff9e8"><img src="https://theodore.lesroy.net/ticket-train.png" alt="" width="540" style="display:block;border:0;width:100%;height:auto"></td></tr>
-  <tr><td bgcolor="#fff9e8" align="center" style="padding:16px 12px 18px;font:bold 18px/26px ${bodyFont};color:#153859">
+  <tr><td class="ticket-paper" bgcolor="#fff9e8">
+    <img class="day-train" src="https://theodore.lesroy.net/ticket-train.png" alt="" width="540" style="display:block;border:0;width:100%;height:auto">
+    <!--[if !mso]><!-->
+    <div class="night-train" style="display:none;max-height:0;overflow:hidden;mso-hide:all">
+      <img src="https://theodore.lesroy.net/ticket-train-night.png" alt="" width="540" style="display:block;border:0;width:100%;height:auto">
+    </div>
+    <!--<![endif]-->
+  </td></tr>
+  <tr><td class="ticket-paper ticket-ink" bgcolor="#fff9e8" align="center" style="padding:16px 12px 18px;font:bold 18px/26px ${bodyFont};color:#153859">
     <h1 class="headline" style="margin:0 0 2px;font:900 40px/46px 'Trebuchet MS',${bodyFont};color:#cd321e">${title}</h1>
     Theodore’s 2nd birthday
   </td></tr>
-  <tr><td class="inset" bgcolor="#fff9e8" style="padding:0 28px 4px">
+  <tr><td class="inset ticket-paper" bgcolor="#fff9e8" style="padding:0 28px 4px">
     <table ${table} width="100%">
-      <tr><td style="border-top:2px solid #153859;padding:12px 0">
+      <tr><td class="ticket-line" style="border-top:2px solid #153859;padding:12px 0">
         <table ${table} width="100%">
           <tr>
             <td width="54" valign="middle">
@@ -142,40 +184,40 @@ export function confirmation({ email, going, adults, kids }, token) {
                 <td align="center" height="42" bgcolor="#ce341f" style="border-radius:50%;font:900 30px/42px ${bodyFont};color:#fff9e8">2</td>
               </tr></table>
             </td>
-            <td style="font:16px/22px ${bodyFont};color:#153859">
-              <div style="${label}">Destination</div>
-              <div style="${value}">${place}, <span style="white-space:nowrap">${city}</span></div>
+            <td class="ticket-ink" style="font:16px/22px ${bodyFont};color:#153859">
+              <div class="ticket-label" style="${label}">Destination</div>
+              <div class="ticket-ink" style="${value}">${place}, <span style="white-space:nowrap">${city}</span></div>
               ${meetingPoint}
             </td>
           </tr>
         </table>
       </td></tr>
-      <tr><td style="border-top:1px solid #b9bbaf;padding:0">
+      <tr><td class="ticket-line" style="border-top:1px solid #b9bbaf;padding:0">
         <table ${table} width="100%">
           <tr>
-            <td class="field" width="56%" valign="top" style="${value};padding:12px 8px 12px 0">
-              <div style="${label}">Party date</div>${date}
+            <td class="field ticket-ink" width="56%" valign="top" style="${value};padding:12px 8px 12px 0">
+              <div class="ticket-label" style="${label}">Party date</div>${date}
             </td>
-            <td class="field hours" valign="top" style="${value};border-left:1px solid #b9bbaf;padding:12px 0 12px 18px">
-              <div style="${label}">Party time</div>${time}
+            <td class="field hours ticket-ink ticket-line" valign="top" style="${value};border-left:1px solid #b9bbaf;padding:12px 0 12px 18px">
+              <div class="ticket-label" style="${label}">Party time</div>${time}
             </td>
           </tr>
         </table>
       </td></tr>
-      <tr><td style="border-top:1px solid #b9bbaf;padding:12px 0 6px;font:16px/22px ${bodyFont};color:#153859">
+      <tr><td class="ticket-line ticket-ink" style="border-top:1px solid #b9bbaf;padding:12px 0 6px;font:16px/22px ${bodyFont};color:#153859">
         ${attending ? activities : "Thanks for letting us know!"}
       </td></tr>
     </table>
   </td></tr>
   <tr><td><table ${table} width="100%">${perforation(false)}${perforation(true)}</table></td></tr>
-  <tr><td class="inset" bgcolor="#ffce37" style="padding:4px 28px 18px;border-radius:0 0 18px 18px">
+  <tr><td class="inset ticket-stub" bgcolor="#ffce37" style="padding:4px 28px 18px;border-radius:0 0 18px 18px">
     <table ${table} width="100%">
       <tr>
-        <td style="${value};font-size:21px;line-height:26px">
-          <div style="${label};color:#153859">${attending ? "RSVP confirmed" : "RSVP received"}</div>
+        <td class="ticket-ink" style="${value};font-size:21px;line-height:26px">
+          <div class="ticket-gold" style="${label};color:#153859">${attending ? "RSVP confirmed" : "RSVP received"}</div>
           ${attending ? passengers : "Unable to attend"}
         </td>
-        <td width="90" align="center" aria-hidden="true" style="font:bold 12px/18px 'Courier New',monospace;letter-spacing:1px;color:#153859">
+        <td class="ticket-gold" width="90" align="center" aria-hidden="true" style="font:bold 12px/18px 'Courier New',monospace;letter-spacing:1px;color:#153859">
           <table ${table}><tr>${barcode}</tr></table>
           Nº EO-002
         </td>
@@ -184,10 +226,10 @@ export function confirmation({ email, going, adults, kids }, token) {
   </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
-<p style="max-width:500px;margin:20px 6px 12px;font:16px/22px ${bodyFont};color:#153859">${update}</p>
+<p class="ticket-ink" style="max-width:500px;margin:20px 6px 16px;font:16px/22px ${bodyFont};color:#153859">${update}</p>
 <table ${table} align="center">
-  <tr><td bgcolor="#ce341f" style="border-radius:25px;mso-padding-alt:13px 26px">
-    <a href="${url}" style="display:inline-block;padding:13px 26px;font:bold 17px/22px ${bodyFont};color:#ffffff;text-decoration:none">Update RSVP →</a>
+  <tr><td align="center" bgcolor="#ec412a" style="border-radius:40px;border-bottom:6px solid #af2a1a;mso-padding-alt:13px 32px">
+    <a class="ticket-button" href="${url}" style="display:inline-block;padding:13px 32px;border-radius:40px;background-color:#ec412a;color:#fffdf9;font:900 22px/26px 'Arial Rounded MT Bold','Trebuchet MS',${bodyFont};text-decoration:none">Update RSVP&nbsp; →</a>
   </td></tr>
 </table>
 </td></tr></table>

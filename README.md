@@ -23,6 +23,10 @@ Each submission replaces the previous response for that lowercase email. The opt
 
 The browser remembers one draft, including any phone number, under `eo-rsvp-2027` in local storage. “Clear saved details” resets this browser’s form without changing the registration. New confirmation emails include an AES-GCM encrypted snapshot in the update link fragment. Anyone with the link can restore that reply, even if it has since changed. Guests should use their latest email and keep it private. The page removes the fragment payload and posts it to `/api/rsvp/prefill`, which only decrypts the snapshot. After the party, remove the registrations and retire the link key to invalidate old links.
 
+## RSVP tickets
+
+Run `node check-ticket.mjs` to render sample replies in Chromium without sending email. Set `TICKET_PREVIEWS` to a directory to save the screenshots. These checks simulate dark mode, Outlook selectors, blocked images and stripped styles. Actual mail apps can override colors. Run `node scene/ticket.mjs` to regenerate the moonlit train banner from the toy models.
+
 ## Animated railway
 
 Edit the Three.js source in `scene/`. Run `npm run build` to update the self-contained browser module `public/toys.js` before deploying. Starting `npm run dev` also builds the scene. The phone layout switches at 660 CSS pixels. The canvas loads a day or night still WebP by default and keeps it when WebGL 2 is unavailable. Reduced-motion starts with the toys paused. The pause control also stops the confetti, clouds, flags, stars, bridge beacons, fog, tower lights, ripples and sailboat.
