@@ -10,11 +10,13 @@ test("The EO Express tickets keep RSVP details readable without artwork", () => 
   const guest = { email: "guest@example.org", adults: 1, kids: 2 };
   const yes = confirmation({ ...guest, going: "yes" });
   const no = confirmation({ ...guest, going: "no" });
-  for (const { subject, html, text } of [yes, no]) {
+  for (const { from, subject, html, text } of [yes, no]) {
+    assert.equal(from, "parents@lesroy.net");
     assert.match(subject, /^EO turns 2!/);
     assert.doesNotMatch(subject + html + text, /Theodore/);
     assert.match(html, /EO’s 2nd birthday/);
-    assert.ok(html.includes('href="https://theodore.lesroy.net/#rsvp"'));
+    assert.ok(html.includes('href="https://eo2.lesroy.net/#rsvp"'));
+    assert.doesNotMatch(html + text, /theodore\.lesroy\.net/);
     for (const body of [html.replace(/<[^>]*>/g, ""), text]) {
       for (const detail of [
         "The EO Express",
@@ -40,6 +42,26 @@ test("The EO Express tickets keep RSVP details readable without artwork", () => 
   );
 });
 
+test("Old invitation links redirect while old ticket artwork remains available", async () => {
+  const old = "https://theodore.lesroy.net";
+  const env = { ASSETS: { fetch: (req) => new Response(req.url) } };
+  for (const path of ["/", "/index.html"]) {
+    const response = await worker.fetch(
+      new Request(old + path + "?render=ray"),
+      env,
+    );
+    assert.equal(response.status, 308);
+    assert.equal(
+      response.headers.get("Location"),
+      "https://eo2.lesroy.net/?render=ray",
+    );
+  }
+  for (const url of [old + "/ticket-train.png", "https://eo2.lesroy.net/"]) {
+    const response = await worker.fetch(new Request(url), env);
+    assert.equal(await response.text(), url);
+  }
+});
+
 test("RSVP persistence, confirmation, changes and failures", async (t) => {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync("./migrations/0001_rsvps.sql", "utf8"));
@@ -57,6 +79,7 @@ test("RSVP persistence, confirmation, changes and failures", async (t) => {
   const mail = [];
   const tokenFrom = ({ html, text }) => {
     const url = new URL(text.split("\n").at(-1));
+    assert.equal(url.origin, "https://eo2.lesroy.net");
     assert.ok(html.includes(`href="${url}"`));
     assert.match(url.hash, /^#rsvp=[A-Za-z0-9_-]+$/);
     return url.hash.slice(6);

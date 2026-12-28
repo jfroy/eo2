@@ -5,8 +5,15 @@
   "compatibility_date": "2026-06-01",
   "workers_dev": false,
   "preview_urls": false,
-  "assets": { "directory": "./public" },
-  "routes": [{ "pattern": "theodore.lesroy.net", "custom_domain": true }],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/index.html"],
+  },
+  "routes": [
+    { "pattern": "eo2.lesroy.net", "custom_domain": true },
+    { "pattern": "theodore.lesroy.net", "custom_domain": true },
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -17,7 +24,7 @@
   "send_email": [
     {
       "name": "EMAIL",
-      "allowed_sender_addresses": ["theodore@party.lesroy.net"],
+      "allowed_sender_addresses": ["parents@lesroy.net"],
     },
   ],
   "ratelimits": [

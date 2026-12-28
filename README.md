@@ -11,9 +11,9 @@ Local D1 persists under .wrangler. Cloudflare Email Sending is simulated locally
 1. The invitation uses the full March 20 reservation window. Adjust public/party.js if guest hours differ.
 2. For CLI deployments run `npx wrangler login` with access to lesroy.net. The production database is already configured.
 3. Run `npx wrangler d1 migrations apply DB --remote`.
-4. Cloudflare Email Sending is configured for theodore@party.lesroy.net. Keep the sender binding in sync with worker.js.
+4. Cloudflare Email Sending is configured for parents@lesroy.net. Keep the sender binding in sync with worker.js.
 5. Production uses the Worker secret `RSVP_LINK_KEY` for email links. Preserve it on redeploy. For a new environment only, generate a new 32-byte key with `openssl rand -base64 32 | npx wrangler secret put RSVP_LINK_KEY`. For local email links use a separate base64-encoded 32-byte key in `.dev.vars`. Without a key the email uses the ordinary form link.
-6. Run `npx wrangler deploy` for theodore.lesroy.net. Test a yes and a decline with your own address and check the inbox before sharing.
+6. Run `npx wrangler deploy` for eo2.lesroy.net. Keep theodore.lesroy.net attached for earlier invitations and ticket artwork. Test a yes and a decline with your own address and check the inbox before sharing.
 
 ## Guest list
 
@@ -39,7 +39,7 @@ Auto follows the system color scheme for page colors. The sky, shadows and lamps
 
 ## Ray-tracing preview
 
-Open [the WebGL 2 preview](https://theodore.lesroy.net/?render=ray) or append `?render=ray` to the local URL. Pause the animation and use **Ray tracing** to compare the exact same frame. The ordinary invitation keeps the standard renderer. The Git tag `before-ray-tracing` points to the version before the preview.
+Open [the WebGL 2 preview](https://eo2.lesroy.net/?render=ray) or append `?render=ray` to the local URL. Pause the animation and use **Ray tracing** to compare the exact same frame. The ordinary invitation keeps the standard renderer. The Git tag `before-ray-tracing` points to the version before the preview.
 
 This is a hybrid renderer. Three.js draws the primary surfaces and direct shadows. An extra normal and depth pass locates the first surface under each pixel. A WebGL fragment shader then traces one reflection ray and one diffuse ray into the 3D scene. It uses those hits for glossy reflections, ambient occlusion and a single bounce of colour. A bilateral filter reduces grain while preserving the edges of the toys. The signs, steam and transparent overlays use their existing rendering passes.
 
@@ -49,7 +49,7 @@ Run `npm run build`, `npm test` and `node check-rays.mjs`. The last command uses
 
 ## Renderer diagnostics
 
-Open the [standard renderer with diagnostics](https://theodore.lesroy.net/?debug=1) or [ray-tracing preview with diagnostics](https://theodore.lesroy.net/?render=ray&debug=1). Remove `debug=1` to turn the overlay off. This flag only applies to the URL, and the page keeps the diagnostic data in memory.
+Open the [standard renderer with diagnostics](https://eo2.lesroy.net/?debug=1) or [ray-tracing preview with diagnostics](https://eo2.lesroy.net/?render=ray&debug=1). Remove `debug=1` to turn the overlay off. This flag only applies to the URL, and the page keeps the diagnostic data in memory.
 
 The top-left readout counts scene animation frames over intervals of at least half a second. Expand it to see the mean frame interval, canvas and ray buffer dimensions in pixels, draw calls and triangles across all render passes, and the GPU description exposed by the browser. The interval includes scheduling time and is not an isolated GPU timing. Hybrid means ray tracing is active. Raster means the standard renderer is active. When paused or offscreen, the readout reports that state and resets its timing window.
 

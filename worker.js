@@ -1,5 +1,7 @@
 import { date, time } from "./public/party.js";
 
+const invitation = "https://eo2.lesroy.net";
+
 // Keep the ticket readable with remote images and embedded styles disabled.
 const table = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
 const bodyFont = "Arial, Helvetica, sans-serif";
@@ -97,7 +99,7 @@ export function confirmation({ email, going, adults, kids }, token) {
   const summary = attending
     ? `Your RSVP for ${birthday} is confirmed for ${passengers}.`
     : "We saved your reply as unable to attend. Thanks for letting us know!";
-  const url = "https://theodore.lesroy.net/#rsvp" + (token ? "=" + token : "");
+  const url = invitation + "/#rsvp" + (token ? "=" + token : "");
   const update = token
     ? "This link fills in your details. Keep it private and use the same email to update your reply."
     : "Plans changed? Use the same email to update your reply.";
@@ -106,7 +108,7 @@ export function confirmation({ email, going, adults, kids }, token) {
   const meetingPoint = "Picnic tables near the playground";
   const activities = "Bounce house and food for kids and adults";
   return {
-    from: "theodore@party.lesroy.net",
+    from: "parents@lesroy.net",
     to: [email],
     subject: "EO turns 2! 🚂 Your RSVP confirmation",
     text: [
@@ -163,10 +165,10 @@ export function confirmation({ email, going, adults, kids }, token) {
     </table>
   </td></tr>
   <tr><td class="ticket-paper" bgcolor="#fff9e8">
-    <img class="day-train" src="https://theodore.lesroy.net/ticket-train.png" alt="" width="540" style="display:block;border:0;width:100%;height:auto">
+    <img class="day-train" src="${invitation}/ticket-train.png" alt="" width="540" style="display:block;border:0;width:100%;height:auto">
     <!--[if !mso]><!-->
     <div class="night-train" style="display:none;max-height:0;overflow:hidden;mso-hide:all">
-      <img src="https://theodore.lesroy.net/ticket-train-night.png" alt="" width="540" style="display:block;border:0;width:100%;height:auto">
+      <img src="${invitation}/ticket-train-night.png" alt="" width="540" style="display:block;border:0;width:100%;height:auto">
     </div>
     <!--<![endif]-->
   </td></tr>
@@ -241,9 +243,17 @@ const reply = (message, status = 200) => Response.json({ message }, { status });
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Keep old ticket images and open forms working. A fragment-free Location
+    // lets browsers carry the private #rsvp=... fragment to the new site.
+    if (
+      url.hostname === "theodore.lesroy.net" &&
+      (url.pathname === "/" || url.pathname === "/index.html") &&
+      (request.method === "GET" || request.method === "HEAD")
+    )
+      return Response.redirect(invitation + "/" + url.search, 308);
     const prefill = url.pathname === "/api/rsvp/prefill";
     if (!prefill && url.pathname !== "/api/rsvp")
-      return new Response("Not found", { status: 404 });
+      return env.ASSETS.fetch(request);
     if (request.method !== "POST") return reply("POST required", 405);
     if (
       request.headers.get("Origin") !== url.origin ||
