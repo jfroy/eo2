@@ -1,4 +1,4 @@
-import { lit, headlights } from "./lighting.js";
+import { lit, headlights, lightbar, taillight } from "./lighting.js";
 import { CanvasTexture, Sprite, SpriteMaterial, PointLight } from "three";
 import {
   group,
@@ -198,6 +198,29 @@ export function trainCar(parent, type) {
   };
 }
 
+// A rounded corner lens shows a sliver of red even when the toy is side-on.
+function rearLights(g, rear, height, halfWidth) {
+  const pair = [-1, 1].map((side) => {
+    const z = (halfWidth - 0.065) * side;
+    box(g, navy, rear + 0.05, height, z, 0.23, 0.36, 0.245, 0.055);
+    const lens = box(
+      g,
+      0xc41619,
+      rear + 0.015,
+      height,
+      z + side * 0.04,
+      0.22,
+      0.26,
+      0.225,
+      0.055,
+    );
+    return taillight(lens);
+  });
+  return (lamps) => {
+    for (const light of pair) light(lamps);
+  };
+}
+
 export function truck(parent, ladder) {
   const g = group(parent);
   headlights(g, 1.43, 0.78, 0.52);
@@ -237,12 +260,20 @@ export function truck(parent, ladder) {
     cyl(g, navy, -0.53, 1.73, 0, 0.2, 0.13);
   }
   box(g, navy, 0.87, 1.8, 0, 0.29, 0.065, 1.1);
-  bake(g);
-  const beacons = [blue, red].map((c, i) =>
-    box(g, c, 0.87, 1.91, i ? 0.29 : -0.29, 0.28, 0.18, 0.5, 0.055),
+  const tails = rearLights(g, -1.385, 0.76, 0.665);
+  const flash = lightbar(
+    box(g, blue, 0.87, 1.94, -0.29, 0.32, 0.22, 0.52, 0.065),
+    box(g, red, 0.87, 1.94, 0.29, 0.32, 0.22, 0.52, 0.065),
   );
-  for (const lamp of beacons) lamp.material = lamp.material.clone();
-  return { g, roll, beacons };
+  bake(g);
+  return {
+    g,
+    roll,
+    signal(time, lamps) {
+      flash(time, lamps);
+      tails(lamps);
+    },
+  };
 }
 
 export function schoolBus(parent) {
@@ -280,10 +311,10 @@ export function schoolBus(parent) {
   box(g, tire, 2.416, 1.012, 0, 0.05, 0.53, 0.77);
   for (let i = 0; i < 3; i++)
     box(g, steel, 2.45, 0.86 + i * 0.145, 0, 0.035, 0.046, 0.68);
+  const tails = rearLights(g, -2.41, 1.07, 0.83);
   for (const s of [-1, 1]) {
     box(g, tire, 2.4 * s, 0.58, 0, 0.19, 0.22, 1.78, 0.06);
     lit(box(g, white, 2.4, 1, 0.57 * s, 0.08, 0.25, 0.24, 0.035), 2.7);
-    box(g, red, -2.409, 1.05, 0.605 * s, 0.05, 0.33, 0.21);
     const windows = s === 1 ? 4 : 6;
     const center = s === 1 ? -1.07 : -0.39;
     const width = s === 1 ? 2.57 : 3.91;
@@ -376,6 +407,7 @@ export function schoolBus(parent) {
   }
   bake(hinge);
   function signal(extension, doorOpen, flash, lamps) {
+    tails(lamps);
     stepLight.distance = 2.1 * g.scale.x;
     stepLight.intensity = 4.2 * lamps * doorOpen * g.scale.x ** 2;
     hinge.rotation.y = (-Math.PI / 2) * extension;

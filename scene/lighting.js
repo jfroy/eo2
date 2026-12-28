@@ -17,11 +17,73 @@ const bloom = new T.SpriteMaterial({
   transparent: true,
 });
 
-function halo(parent, x, y, z, size) {
-  const sprite = new T.Sprite(bloom);
+function halo(parent, x, y, z, size, material = bloom) {
+  const sprite = new T.Sprite(material);
   sprite.position.set(x, y, z);
   sprite.scale.set(size, size, 1);
   parent.add(sprite);
+  return sprite;
+}
+
+// Keep the lens separate from the baked body so its emission reaches both
+// the regular paint shader and the ray tracer's moving geometry.
+function vehicleLamp(lens, tint, size) {
+  lens.userData.solid = false;
+  lens.material = lens.material.clone();
+  const material = bloom.clone();
+  material.color.set(tint);
+  material.visible = true;
+  return halo(lens.parent, ...lens.position.toArray(), size, material);
+}
+
+export function taillight(lens) {
+  const glow = vehicleLamp(lens, 0xff1108, 1.08);
+  const side = Math.sign(lens.position.z);
+  glow.position.x -= 0.085;
+  glow.position.z += side * 0.1;
+  glow.position.y += 0.045;
+  return (lamps) => {
+    lens.material.emissive.setRGB(
+      0.4 + 1.7 * lamps,
+      0.042 * lamps,
+      0.018 * lamps,
+    );
+    // The camera looks down the -Z axis. Fade the halo when neither the
+    // rear nor the side face of this corner is visible around the body.
+    const yaw = lens.parent.rotation.y;
+    const facing = Math.max(Math.sin(yaw), side * Math.cos(yaw));
+    glow.material.opacity =
+      (0.15 + 0.96 * lamps) * T.MathUtils.smoothstep(facing, 0, 0.65);
+    glow.visible = facing > 0;
+  };
+}
+
+export function lightbar(blue, red) {
+  const cold = vehicleLamp(blue, 0x1055ff, 1.66);
+  const warm = vehicleLamp(red, 0xff0b0b, 1.66);
+  cold.position.y += 0.14;
+  warm.position.y += 0.14;
+  // One local light follows the active half of the bar. Keeping the light
+  // count constant avoids compiling a shader on each flash.
+  const cab = blue.parent;
+  const spill = new T.PointLight(0xffffff, 0, 3.6, 2);
+  cab.add(spill);
+  return (time, lamps) => {
+    const wave = Math.cos(time * 10);
+    const b = Math.max(0, wave) ** 2;
+    const r = Math.max(0, -wave) ** 2;
+    blue.material.emissive.setRGB(0.1 * b, 0.09 + 0.46 * b, 0.44 + 3 * b);
+    red.material.emissive.setRGB(0.42 + 3 * r, 0.12 * r, 0.075 * r);
+    const power = 0.75 + 0.74 * lamps;
+    cold.material.opacity = (0.12 + b) * power;
+    warm.material.opacity = (0.12 + r) * power;
+    const active = wave > 0 ? cold : warm;
+    spill.position.copy(active.position);
+    spill.position.y += 0.32;
+    spill.color.copy(active.material.color);
+    spill.distance = 3.6 * cab.scale.x;
+    spill.intensity = (0.42 + 1.65 * lamps) * (b + r) * cab.scale.x ** 2;
+  };
 }
 
 const signalBloom = bloom.clone();

@@ -234,7 +234,7 @@ function draw(timestamp) {
     m.material.opacity = 0.91 * (1 - age * age);
   });
   const openness = [0, 0];
-  engines.forEach(({ g, beacons, roll }, i) => {
+  engines.forEach(({ g, signal, roll }, i) => {
     const phase = wrap(elapsed / 15 + 0.13 + i * 0.5) * 15;
     const drive = 11.1;
     const t = phase > 14 ? 0 : Math.min(1, phase / drive);
@@ -253,11 +253,7 @@ function draw(timestamp) {
       openness[0],
       smooth(phase, 8.8, 9.68) * (1 - smooth(phase, 11.07, 11.8)),
     );
-    beacons.forEach((b, j) => {
-      b.material.emissive
-        .copy(b.material.color)
-        .multiplyScalar(0.33 + 0.29 * Math.cos(elapsed * 10 + Math.PI * j));
-    });
+    signal(elapsed + i * 0.19, lamps);
   });
   doors.forEach((door, i) => (door.scale.y = 1 - 0.967 * openness[i]));
   // Count all passes of one scene frame, including the ray buffers.
