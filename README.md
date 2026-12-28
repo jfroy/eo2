@@ -1,7 +1,20 @@
-# Theodore turns two
+# The EO Express
 
-Use Node 22.22+ and npm. Run `npm ci`, `npm run setup`, then `npm run dev`.
+An animated birthday invitation with a toy railway, fire trucks and a school bus. A Cloudflare Worker handles RSVPs, email invitations and a passkey-protected guest list. The WebGL scene supports both raster and hybrid ray-traced rendering.
+
+## Local development
+
+Use Node 22.22+ and npm. From a fresh clone, run
+
+```sh
+npm ci
+cp -n wrangler.example.jsonc wrangler.jsonc
+npm run setup
+npm run dev
+```
+
 Local D1 persists under .wrangler. Cloudflare Email Sending is simulated locally.
+Keep deployment settings in the ignored `wrangler.jsonc` file and local secrets in `.dev.vars`. Keep guest exports and database backups out of Git.
 
 - `npm test` uses SQLite and a simulated email transport.
 - `npm run dev -- --port 8792` and then `node check.mjs` in a second terminal checks local Chromium at four widths, writes screenshots under /tmp and submits a sample yes and no.
@@ -9,7 +22,7 @@ Local D1 persists under .wrangler. Cloudflare Email Sending is simulated locally
 ## Launch
 
 1. The invitation uses the full March 20 reservation window. Adjust public/party.js if guest hours differ.
-2. For CLI deployments run `npx wrangler login` with access to lesroy.net. The production database is already configured.
+2. For CLI deployments run `npx wrangler login`. For a new deployment, create your own D1 database and replace the placeholder database ID in `wrangler.jsonc`. Update the domain, sender, host address and queue configuration throughout the project for your environment before deploying.
 3. Run `npx wrangler d1 migrations apply DB --remote`.
 4. Cloudflare Email Sending is configured for parents@lesroy.net. Keep the sender binding in sync with email.js.
 5. Production uses the Worker secret `RSVP_LINK_KEY` for email links. Preserve it on redeploy. For a new environment only, generate a new 32-byte key with `openssl rand -base64 32 | npx wrangler secret put RSVP_LINK_KEY`. For local email links use a separate base64-encoded 32-byte key in `.dev.vars`. Without a key the email uses the ordinary form link.
@@ -110,3 +123,7 @@ Times are milliseconds from navigation. Δ rows measure durations. First 3D fram
 Run `MODES=trial RUNS=5 node bench.mjs` for five fresh desktop Chrome processes and one reload per process against production. The trial hides the GPU name so headless software graphics can exercise the automatic upgrade. The reported GPU is the actual one. Use `MODES=auto,raster,ray` to test normal selection and both explicit modes. Set `SITE='https://eo2.lesroy.net/?bench=1'` to wait for hybrid timing as well. Set `CHROMIUM` for a different executable. The harness prints individual samples and medians. It never submits an RSVP.
 
 The HTML preloads the scene module, its page dependencies and the sign font. Only the poster for the current sky and viewport should load. On deployment verify that public scripts revalidate with ETags, images and fonts use the lifetimes in `public/_headers`, and admin responses remain private and uncached.
+
+## License
+
+The original project is available under the [MIT License](LICENSE). Bundled third-party components retain their own notices for [Three.js](public/three-license.txt), [Lilita One](public/lilita-license.txt) and [Nunito](public/nunito-license.txt).

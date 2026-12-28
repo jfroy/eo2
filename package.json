@@ -1,7 +1,8 @@
 {
   "name": "theodore",
   "version": "1.0.0",
-  "description": "",
+  "description": "The EO Express, an animated birthday invitation and RSVP dashboard.",
+  "license": "MIT",
   "scripts": {
     "test": "node --test",
     "dev": "wrangler dev",
