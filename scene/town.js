@@ -242,9 +242,7 @@ function band(g, path, from, to, depth, y, c) {
   geometry.computeVertexNormals();
   part(g, geometry, c, 0, 0, 0);
 }
-function track(parent, path) {
-  // Only the preview needs a separate material for the track.
-  const ground = preview ? group(parent) : parent;
+function track(ground, path) {
   band(ground, path, -0.94, 0.94, 0.22, 0.189, 0xd7883b);
   band(ground, path, -0.94, 0.94, 0.07, 0.247, maple);
   for (const s of [-1, 1]) {
@@ -278,19 +276,13 @@ function track(parent, path) {
     box(seam, maple, 0.105, 0.01, 0, 0.23, 0.01, 0.089);
     cyl(seam, maple, 0.28, 0.013, 0, 0.127, 0.01);
   }
-  if (preview) {
-    const rails = bake(ground);
-    rails.material = rails.material.clone();
-    rails.material.defines = { MATTE_WOOD: 1 };
-    rails.userData.solid = false;
-  }
 }
-function street(p) {
+function street(p, pavement) {
   band(p, road, -1.29, 1.29, 0.08, 0.061, ivory);
-  band(p, road, -1.2, 1.2, 0.04, 0.075, 0x78899b);
+  band(pavement, road, -1.2, 1.2, 0.04, 0.075, 0x78899b);
   for (let i = 2.5; i < road.length - 2; i += 1.28) {
     const [x, z, a] = road.at(i);
-    box(p, ivory, x, 0.079, z, 0.6, 0.01, 0.087).rotation.y = a;
+    box(pavement, ivory, x, 0.079, z, 0.6, 0.01, 0.087).rotation.y = a;
   }
   tree(p, -1.6, 1.45, 1.67, true);
   for (const [x, z] of [
@@ -304,15 +296,15 @@ function street(p) {
   }
 }
 
-function schoolRoad(ground, route, unit) {
+function schoolRoad(ground, pavement, route, unit) {
   // A strip of grass joins the road to the distant hillside.
   band(ground, route, -1.5 * unit, 5.65 * unit, 0.05, -0.008, 0x91c95a);
   band(ground, route, -1.21 * unit, 1.21 * unit, 0.05, 0.034, ivory);
-  band(ground, route, -1.12 * unit, 1.12 * unit, 0.035, 0.052, 0x84969e);
+  band(pavement, route, -1.12 * unit, 1.12 * unit, 0.035, 0.052, 0x84969e);
   for (let i = 0; i < route.length; i += 1.33 * unit) {
     const [x, z, a] = route.at(i);
     box(
-      ground,
+      pavement,
       ivory,
       x,
       0.061,
@@ -622,10 +614,20 @@ export function landscape(scene, trackPath, width, scale, route) {
     scale === 1 ? 27 : 23,
   );
   base.castShadow = false;
-  track(ground, trackPath);
-  street(town);
+  // Batch asphalt and wood together. Only the fire station road scales with town.
+  const matte = preview ? group(ground) : ground;
+  const townRoad = preview ? group(matte) : town;
+  if (preview) townRoad.scale.copy(town.scale);
+  track(matte, trackPath);
+  street(town, townRoad);
   const hands = station(town);
-  schoolRoad(ground, route, width / 35.6);
+  schoolRoad(ground, matte, route, width / 35.6);
+  if (preview) {
+    const surface = bake(matte);
+    surface.material = surface.material.clone();
+    surface.material.defines = { MATTE_SURFACE: 1 };
+    surface.userData.solid = false;
+  }
   playground(ground, route, width / 35.6);
   const doors = firehouse(town);
   for (const [x, z, h, p] of [
