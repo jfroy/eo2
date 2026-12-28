@@ -1,4 +1,4 @@
-import { date, time } from "./public/party.js";
+import { partyDetails } from "./public/party.js";
 
 const invitation = "https://eo2.lesroy.net";
 
@@ -89,50 +89,90 @@ export async function openReply(secret, token) {
   return JSON.parse(new TextDecoder().decode(plaintext));
 }
 
-export function confirmation(guest, token) {
-  return ticket(guest, token, false);
+export function confirmation(guest, token, lang = "en") {
+  return ticket(guest, token, false, lang === "es");
 }
 
 export function invitationEmail(guest, token) {
   return ticket(guest, token, true);
 }
 
-function ticket({ email, going, adults, kids }, token, inviting) {
+function ticket({ email, going, adults, kids }, token, inviting, es = false) {
+  const { date, time } = partyDetails(es ? "es" : "en");
   const trainName = "The EO Express";
-  const birthday = "EO’s 2nd birthday";
+  const birthday = es ? "El segundo cumpleaños de EO" : "EO’s 2nd birthday";
   const attending = going === "yes";
-  const title = inviting
-    ? "You’re invited!"
-    : attending
-      ? "All aboard!"
-      : "We’ll miss you!";
   const count = (n, s) => n + " " + s + (n === 1 ? "" : "s");
-  const passengers = count(adults, "adult") + " and " + count(kids, "kid");
-  const summary = inviting
-    ? "All aboard The EO Express! Join us at Balboa Park to celebrate EO turning two."
-    : attending
-      ? `Your RSVP for ${birthday} is confirmed for ${passengers}.`
-      : "We saved your reply as unable to attend. Thanks for letting us know!";
+  const passengers = es
+    ? count(adults, "adulto") + " y " + count(kids, "niño")
+    : count(adults, "adult") + " and " + count(kids, "kid");
   const url =
     invitation +
     (inviting
       ? "/" + (token ? "#invite=" + token : "")
-      : "/#rsvp" + (token ? "=" + token : ""));
-  const update = inviting
-    ? "We’d love to see you there! Take a look at the party details and let us know if you can make it."
-    : token
-      ? "This link fills in your details. Keep it private and use the same email to update your reply."
-      : "Plans changed? Use the same email to update your reply.";
+      : (es ? "/?lang=es#rsvp" : "/#rsvp") + (token ? "=" + token : ""));
+  const { title, subject, description, summary, update, stub, party, action } =
+    inviting
+      ? {
+          title: "You’re invited!",
+          subject: "You’re invited! 🚂 All aboard for EO’s 2nd birthday",
+          description: "Birthday invitation",
+          summary:
+            "All aboard The EO Express! Join us at Balboa Park to celebrate EO turning two.",
+          update:
+            "We’d love to see you there! Take a look at the party details and let us know if you can make it.",
+          stub: "Boarding pass",
+          party: "You and your family",
+          action: "View party &amp; RSVP",
+        }
+      : es
+        ? {
+            title: attending ? "¡Todos a bordo!" : "¡Te vamos a extrañar!",
+            subject: "¡EO cumple 2 años! 🚂 Confirmación de tu respuesta",
+            description: "Confirmación de tu respuesta",
+            summary: attending
+              ? `Confirmamos tu asistencia al segundo cumpleaños de EO para ${passengers}.`
+              : "Guardamos tu respuesta. Sentimos que no puedas venir. ¡Gracias por avisarnos!",
+            update: token
+              ? "Este enlace completa tus datos. No lo compartas. Para cambiar tu respuesta, usa el mismo correo electrónico."
+              : "¿Cambiaron tus planes? Usa el mismo correo electrónico para cambiar tu respuesta.",
+            stub: attending ? "Asistencia confirmada" : "Respuesta recibida",
+            party: attending ? passengers : "No asistirás",
+            action: "Cambiar respuesta",
+          }
+        : {
+            title: attending ? "All aboard!" : "We’ll miss you!",
+            subject: "EO turns 2! 🚂 Your RSVP confirmation",
+            description: "RSVP confirmation",
+            summary: attending
+              ? `Your RSVP for ${birthday} is confirmed for ${passengers}.`
+              : "We saved your reply as unable to attend. Thanks for letting us know!",
+            update: token
+              ? "This link fills in your details. Keep it private and use the same email to update your reply."
+              : "Plans changed? Use the same email to update your reply.",
+            stub: attending ? "RSVP confirmed" : "RSVP received",
+            party: attending ? passengers : "Unable to attend",
+            action: "Update RSVP",
+          };
+  // Keep each Spanish time with its meridiem on narrow mail clients.
+  const ticketTime = es
+    ? time
+        .split(" – ")
+        .map((hour) => hour.replaceAll(" ", "&nbsp;"))
+        .join(" – ")
+    : time;
   const place = "Balboa Park";
   const city = "San Francisco";
-  const meetingPoint = "Picnic tables near the playground";
-  const activities = "Bounce house and food for kids and adults";
+  const meetingPoint = es
+    ? "Mesas de pícnic junto a los juegos"
+    : "Picnic tables near the playground";
+  const activities = es
+    ? "Castillo inflable y comida para niños y adultos"
+    : "Bounce house and food for kids and adults";
   return {
     from: "parents@lesroy.net",
     to: [email],
-    subject: inviting
-      ? "You’re invited! 🚂 All aboard for EO’s 2nd birthday"
-      : "EO turns 2! 🚂 Your RSVP confirmation",
+    subject,
     text: [
       trainName + " — " + title,
       summary,
@@ -144,14 +184,14 @@ function ticket({ email, going, adults, kids }, token, inviting) {
       url,
     ].join("\n\n"),
     html: `<!doctype html>
-<html lang="en">
+<html lang="${es ? "es" : "en"}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="x-apple-disable-message-reformatting">
   <meta name="color-scheme" content="light dark">
   <meta name="supported-color-schemes" content="light dark">
-  <title>${trainName} · ${inviting ? "Birthday invitation" : "RSVP confirmation"}</title>
+  <title>${trainName} · ${description}</title>
   <style>
     :root {color-scheme:light dark;supported-color-schemes:light dark}
     a[x-apple-data-detectors] {color:inherit !important;text-decoration:none !important}
@@ -209,7 +249,7 @@ function ticket({ email, going, adults, kids }, token, inviting) {
               </tr></table>
             </td>
             <td class="ticket-ink" style="font:16px/22px ${bodyFont};color:#153859">
-              <div class="ticket-label" style="${label}">Destination</div>
+              <div class="ticket-label" style="${label}">${es ? "Destino" : "Destination"}</div>
               <div class="ticket-ink" style="${value}">${place}, <span style="white-space:nowrap">${city}</span></div>
               ${meetingPoint}
             </td>
@@ -220,16 +260,16 @@ function ticket({ email, going, adults, kids }, token, inviting) {
         <table ${table} width="100%">
           <tr>
             <td class="field ticket-ink" width="56%" valign="top" style="${value};padding:12px 8px 12px 0">
-              <div class="ticket-label" style="${label}">Party date</div>${date}
+              <div class="ticket-label" style="${label}">${es ? "Fecha" : "Party date"}</div>${date}
             </td>
-            <td class="field hours ticket-ink ticket-line" valign="top" style="${value};border-left:1px solid #b9bbaf;padding:12px 0 12px 18px">
-              <div class="ticket-label" style="${label}">Party time</div>${time}
+            <td class="field hours ticket-ink ticket-line" valign="top" style="${value};${es ? "font-size:16px;" : ""}border-left:1px solid #b9bbaf;padding:12px 0 12px 18px">
+              <div class="ticket-label" style="${label}">${es ? "Horario" : "Party time"}</div>${ticketTime}
             </td>
           </tr>
         </table>
       </td></tr>
       <tr><td class="ticket-line ticket-ink" style="border-top:1px solid #b9bbaf;padding:12px 0 6px;font:16px/22px ${bodyFont};color:#153859">
-        ${inviting || attending ? activities : "Thanks for letting us know!"}
+        ${inviting || attending ? activities : es ? "¡Gracias por avisarnos!" : "Thanks for letting us know!"}
       </td></tr>
     </table>
   </td></tr>
@@ -238,8 +278,8 @@ function ticket({ email, going, adults, kids }, token, inviting) {
     <table ${table} width="100%">
       <tr>
         <td class="ticket-ink" style="${value};font-size:21px;line-height:26px">
-          <div class="ticket-gold" style="${label};color:#153859">${inviting ? "Boarding pass" : attending ? "RSVP confirmed" : "RSVP received"}</div>
-          ${inviting ? "You and your family" : attending ? passengers : "Unable to attend"}
+          <div class="ticket-gold" style="${label};color:#153859">${stub}</div>
+          ${party}
         </td>
         <td class="ticket-gold" width="90" align="center" aria-hidden="true" style="font:bold 12px/18px 'Courier New',monospace;letter-spacing:1px;color:#153859">
           <table ${table}><tr>${barcode}</tr></table>
@@ -253,7 +293,7 @@ function ticket({ email, going, adults, kids }, token, inviting) {
 <p class="ticket-ink" style="max-width:500px;margin:20px 6px 16px;font:16px/22px ${bodyFont};color:#153859">${update}</p>
 <table ${table} align="center">
   <tr><td align="center" bgcolor="#ec412a" style="border-radius:40px;border-bottom:6px solid #af2a1a;mso-padding-alt:13px 32px">
-    <a class="ticket-button" href="${url}" style="display:inline-block;padding:13px 32px;border-radius:40px;background-color:#ec412a;color:#fffdf9;font:900 22px/26px 'Arial Rounded MT Bold','Trebuchet MS',${bodyFont};text-decoration:none">${inviting ? "View party &amp; RSVP" : "Update RSVP"}&nbsp; →</a>
+    <a class="ticket-button" href="${url}" style="display:inline-block;padding:13px ${es ? 22 : 32}px;border-radius:40px;background-color:#ec412a;color:#fffdf9;font:900 ${es ? 20 : 22}px/26px 'Arial Rounded MT Bold','Trebuchet MS',${bodyFont};text-decoration:none">${action}&nbsp;→</a>
   </td></tr>
 </table>
 </td></tr></table>

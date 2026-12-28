@@ -309,7 +309,14 @@ function sync(initial = false) {
     draw();
   last = 0;
   if (state === "Running") frame = requestAnimationFrame(tick);
-  button.title = paused ? "Play animation" : "Pause animation";
+  button.title =
+    document.documentElement.lang === "es"
+      ? paused
+        ? "Reproducir animación"
+        : "Pausar animación"
+      : paused
+        ? "Play animation"
+        : "Pause animation";
   button.setAttribute("aria-label", button.title);
   button.hidden = lost;
   document.querySelector("header").classList.toggle("paused", paused);

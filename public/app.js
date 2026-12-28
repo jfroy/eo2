@@ -49,7 +49,11 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) updateSky();
 });
 
-import { date, time } from "./party.js";
+import { partyDetails } from "./party.js";
+const lang = root.lang;
+const es = lang === "es";
+const { date, time } = partyDetails(lang);
+const headers = { "Content-Type": "application/json", "Accept-Language": lang };
 for (const [key, value] of Object.entries({ date, time }))
   document.getElementById(key).textContent = value;
 const map = document.querySelector("#park-map");
@@ -154,6 +158,28 @@ const form = document.querySelector("form"),
 const storageKey = "eo-rsvp-2027";
 const fields = ["name", "email", "phone", "going", "adults", "kids"];
 
+// The browser's native validation language can differ from a URL override.
+if (es) {
+  const hints = {
+    name: "Escribe tu nombre.",
+    email: "Escribe un correo electrónico válido.",
+    adults: "Indica cuántos adultos van a venir (de 1 a 50).",
+    kids: "Indica cuántos niños van a venir (de 0 a 50).",
+  };
+  form.addEventListener(
+    "invalid",
+    ({ target }) => {
+      target.setCustomValidity(hints[target.name] || "Revisa este dato.");
+    },
+    true,
+  );
+  form.addEventListener("input", ({ target }) => target.setCustomValidity(""));
+  form.addEventListener("reset", () => {
+    for (const field of form.querySelectorAll("input"))
+      field.setCustomValidity("");
+  });
+}
+
 function remember() {
   // Include hidden counts so switching back to "yes" restores the draft.
   const draft = {};
@@ -168,7 +194,11 @@ function remember() {
 
 function fill(draft) {
   if (!["yes", "no"].includes(draft?.going)) return false;
-  for (const key of fields) form.elements[key].value = draft[key] ?? "";
+  for (const key of fields) {
+    const input = form.elements[key];
+    input.setCustomValidity?.("");
+    input.value = draft[key] ?? "";
+  }
   toggle();
   return true;
 }
@@ -184,14 +214,17 @@ document.querySelector("#forget").onclick = () => {
   try {
     localStorage.removeItem(storageKey);
   } catch {
-    status.textContent = "Unable to clear browser storage.";
+    status.textContent = es
+      ? "No pudimos borrar los datos de este navegador."
+      : "Unable to clear browser storage.";
     return;
   }
   form.reset();
   toggle();
   remembered.hidden = true;
-  status.textContent =
-    "Details cleared from this browser. Your RSVP hasn’t changed.";
+  status.textContent = es
+    ? "Borramos los datos de este navegador. Tu respuesta sigue igual."
+    : "Details cleared from this browser. Your RSVP hasn’t changed.";
 };
 
 let loading;
@@ -209,11 +242,11 @@ async function restoreLink() {
   const controller = new AbortController();
   loading = controller;
   form.inert = true;
-  status.textContent = "Loading your RSVP…";
+  status.textContent = es ? "Cargando tu respuesta…" : "Loading your RSVP…";
   try {
     const response = await fetch("/api/rsvp/prefill", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ token }),
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
     });
@@ -230,8 +263,9 @@ async function restoreLink() {
         toggle();
         remember();
       }
-      status.textContent =
-        "Filled in from your invitation. Please send your RSVP to reply.";
+      status.textContent = es
+        ? "Completamos tus datos con la invitación. Envía tu respuesta para confirmar si vienes."
+        : "Filled in from your invitation. Please send your RSVP to reply.";
       return;
     }
     // Declines have zero guests in the database. Offer the usual defaults
@@ -239,13 +273,15 @@ async function restoreLink() {
     if (data.going === "no") data.adults = data.kids = 1;
     if (!fill(data)) throw new Error();
     remember();
-    status.textContent =
-      "Filled in from your email. Send your RSVP to save changes.";
+    status.textContent = es
+      ? "Completamos tus datos con el enlace del correo. Envía tu respuesta para guardar los cambios."
+      : "Filled in from your email. Send your RSVP to save changes.";
   } catch {
     if (controller.signal.aborted) return;
     restoreLocal();
-    status.textContent =
-      "We couldn’t open that link. Check your details or enter them here.";
+    status.textContent = es
+      ? "No pudimos abrir el enlace. Revisa tus datos o escríbelos aquí."
+      : "We couldn’t open that link. Check your details or enter them here.";
   } finally {
     if (loading === controller) {
       form.inert = false;
@@ -273,17 +309,19 @@ form.onsubmit = async (e) => {
   e.preventDefault();
   remember();
   button.disabled = true;
-  status.textContent = "Saving…";
+  status.textContent = es ? "Guardando…" : "Saving…";
   try {
     const response = await fetch("/api/rsvp", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(Object.fromEntries(new FormData(form))),
     });
     const data = await response.json();
     status.textContent = data.message;
   } catch {
-    status.textContent = "We couldn’t confirm your RSVP. Please try again.";
+    status.textContent = es
+      ? "No pudimos confirmar tu respuesta. Vuelve a intentarlo."
+      : "We couldn’t confirm your RSVP. Please try again.";
   } finally {
     button.disabled = false;
   }

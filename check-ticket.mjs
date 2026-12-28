@@ -15,7 +15,7 @@ try {
       path: join("public", new URL(route.request().url()).pathname),
     }),
   );
-  for (const [theme, width, going] of [
+  for (const [theme, width, going, lang = "en"] of [
     ["light", 640, "invite"],
     ["dark", 393, "invite"],
     ["no-styles", 320, "invite"],
@@ -27,6 +27,9 @@ try {
     ["outlook", 390, "yes"],
     ["no-images", 320, "yes"],
     ["no-styles", 320, "yes"],
+    ["light", 640, "yes", "es"],
+    ["dark", 393, "no", "es"],
+    ["no-styles", 320, "yes", "es"],
   ]) {
     const inviting = going === "invite";
     const { html, text } = (inviting ? invitationEmail : confirmation)(
@@ -37,6 +40,7 @@ try {
         kids: 1,
       },
       "preview",
+      lang,
     );
     let message = html;
     const dark = ["dark", "no-images", "outlook"].includes(theme);
@@ -55,10 +59,17 @@ try {
       "The EO Express",
     );
     const button = page.getByRole("link", {
-      name: inviting ? "View party & RSVP →" : "Update RSVP →",
+      name:
+        lang === "es"
+          ? "Cambiar respuesta →"
+          : inviting
+            ? "View party & RSVP →"
+            : "Update RSVP →",
     });
     assert.equal(await button.getAttribute("href"), text.split("\n").at(-1));
-    assert.ok((await button.boundingBox()).height >= 48);
+    const { height } = await button.boundingBox();
+    assert.ok(height >= 48);
+    if (lang === "es") assert.ok(height <= 56, "Keep the button on one line");
     assert.equal(
       await button.evaluate((el) => getComputedStyle(el).backgroundColor),
       "rgb(236, 65, 42)",
@@ -87,10 +98,10 @@ try {
         fullPage: true,
         path: join(
           process.env.TICKET_PREVIEWS,
-          `ticket-${going}-${theme}-${width}.png`,
+          `ticket-${lang}-${going}-${theme}-${width}.png`,
         ),
       });
-    console.log(theme, width, going, "passed");
+    console.log(lang, theme, width, going, "passed");
   }
   const guest = { name: "Jo Taylor", email: "jo@example.org" };
   const env = {

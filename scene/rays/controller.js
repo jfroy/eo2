@@ -4,6 +4,7 @@ import { enableRayGeometry } from "./solids.js";
 
 // The comparison button is opt-in. Automatic selection never adds UI to the invitation.
 export function setupRays(renderer, scene, camera, sun, sky, redraw) {
+  const es = document.documentElement.lang === "es";
   const requested = new URLSearchParams(location.search).get("render");
   const choice = rendererChoice(renderer.getContext(), requested);
   const automatic = choice === "auto";
@@ -20,14 +21,16 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
 
   function display() {
     if (!toggle) return;
-    toggle.textContent = "✦ Ray tracing " + (enabled ? "on" : "off");
+    toggle.textContent = es
+      ? "✦ Trazado de rayos " + (enabled ? "activo" : "inactivo")
+      : "✦ Ray tracing " + (enabled ? "on" : "off");
     toggle.setAttribute("aria-pressed", String(enabled));
   }
   if (choice === "ray") {
     toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "ray-mode";
-    toggle.setAttribute("aria-label", "Ray tracing");
+    toggle.setAttribute("aria-label", es ? "Trazado de rayos" : "Ray tracing");
     document.querySelector(".appearance").after(toggle);
     toggle.onclick = () => {
       enabled = !enabled;
@@ -48,7 +51,9 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
     if (toggle) {
       display();
       toggle.disabled = true;
-      toggle.title = "This browser couldn’t render the ray-traced scene.";
+      toggle.title = es
+        ? "Este navegador no pudo mostrar la escena con trazado de rayos."
+        : "This browser couldn’t render the ray-traced scene.";
     }
   }
 

@@ -19,6 +19,20 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🚂%3C/text%3E%3C/svg%3E"
   />
   <script>
+    // Choose before the invitation paints. A test override is URL-local.
+    const preferred = [
+      new URLSearchParams(location.search).get("lang"),
+      ...(navigator.languages || []),
+      navigator.language,
+    ];
+    document.documentElement.lang =
+      preferred
+        .find((tag) => /^(es|en)(-|$)/i.test(tag))
+        ?.slice(0, 2)
+        .toLowerCase() || "en";
+    if (document.documentElement.lang === "es")
+      document.title = "¡Todos a bordo! EO cumple 2 años";
+
     try {
       const saved = localStorage.getItem("eo-appearance");
       if (saved === "light" || saved === "dark")
@@ -58,19 +72,24 @@
       <div class="cloud second companion" aria-hidden="true"></div>
       <div class="headline">
         <div class="tag">
-          <i aria-hidden="true"></i>★ &nbsp; All aboard! &nbsp; ★<i
+          <i aria-hidden="true"></i>★ &nbsp;
+          <span data-es="¡Todos a bordo!">All aboard!</span> &nbsp; ★<i
             aria-hidden="true"
           ></i>
         </div>
         <svg class="bunting" aria-hidden="true"></svg>
         <h1>
-          EO <span>is turning <b>2!</b></span>
+          EO
+          <span
+            ><span data-es="cumple">is turning</span> <b data-es="2">2!</b
+            ><span data-es=" años"></span
+          ></span>
         </h1>
         <a class="button rsvp-link" href="#rsvp">
           <svg class="rays" aria-hidden="true" viewBox="0 0 32 44">
             <path id="rsvp-rays" d="M26 11 15 4M20 22H4M26 33 15 40" />
           </svg>
-          RSVP now
+          <span data-es="Confirmar asistencia">RSVP now</span>
           <svg class="arrow" aria-hidden="true" viewBox="0 0 20 24">
             <path d="M10 3v17m-7-7 7 7 7-7" />
           </svg>
@@ -177,12 +196,20 @@
         </div>
         <canvas
           role="img"
+          data-es-label="Una locomotora de vapor azul arrastra un vagón con regalos y un furgón rojo alrededor de la estación Theodore. El reloj marca la hora de San Francisco. Un autobús escolar amarillo pasa junto a los juegos y las casas de la colina. En la parada Roy, despliega la señal de alto, enciende las luces intermitentes y abre la puerta plegable. Dos camiones de bomberos de juguete se turnan para salir de la estación Apollo y volver a ella."
           aria-label="A blue steam engine pulls presents and a red caboose around Theodore Station. Its clock shows San Francisco time. A yellow school bus passes a hillside playground and houses behind the tracks, swinging out its stop sign, flashing its lights and folding its passenger door inward at the Muni-style Roy bus stop. Two toy fire trucks take turns driving out of the Apollo firehouse and back in."
         ></canvas>
       </div>
     </header>
-    <fieldset class="appearance" aria-label="Appearance and animation">
-      <label title="Follow system appearance and San Francisco daylight">
+    <fieldset
+      class="appearance"
+      aria-label="Appearance and animation"
+      data-es-label="Apariencia y animación"
+    >
+      <label
+        data-es-title="Usar la apariencia del sistema y la luz natural de San Francisco"
+        title="Follow system appearance and San Francisco daylight"
+      >
         <input type="radio" name="appearance" value="auto" checked />
         <span
           ><svg viewBox="0 0 24 24">
@@ -191,7 +218,10 @@
           >Auto</span
         >
       </label>
-      <label title="Light appearance with noon lighting">
+      <label
+        data-es-title="Modo claro con luz de mediodía"
+        title="Light appearance with noon lighting"
+      >
         <input type="radio" name="appearance" value="light" />
         <span
           ><svg viewBox="0 0 24 24">
@@ -199,15 +229,18 @@
             <path
               d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"
             /></svg
-          >Light</span
+          ><span data-es="Claro">Light</span></span
         >
       </label>
-      <label title="Dark appearance with midnight lighting">
+      <label
+        data-es-title="Modo oscuro con luz de medianoche"
+        title="Dark appearance with midnight lighting"
+      >
         <input type="radio" name="appearance" value="dark" />
         <span
           ><svg viewBox="0 0 24 24">
             <path d="M21.5 14A10 10 0 0 1 10 2.5 9.7 9.7 0 1 0 21.5 14Z" /></svg
-          >Dark</span
+          ><span data-es="Oscuro">Dark</span></span
         >
       </label>
       <button class="playback" type="button" hidden>
@@ -258,7 +291,7 @@
             d="M19 5V15M45 5V15"
           />
         </svg>
-        <h2>When</h2>
+        <h2 data-es="Cuándo">When</h2>
         <strong id="date"></strong>
         <div id="time"></div>
       </div>
@@ -271,12 +304,15 @@
           />
           <circle cx="32" cy="24" r="10" fill="white" />
         </svg>
-        <h2>Where</h2>
+        <h2 data-es="Dónde">Where</h2>
         <strong>Balboa Park</strong>
-        <div>Picnic tables near the playground</div>
+        <div data-es="Mesas de pícnic junto a los juegos">
+          Picnic tables near the playground
+        </div>
         <div>San Francisco, CA</div>
         <a
           id="park-map"
+          data-es="Ver mapa ↗"
           href="https://www.google.com/maps/search/?api=1&query=Balboa+Park+San+Francisco+CA"
           >View map ↗</a
         >
@@ -372,36 +408,40 @@
             />
           </g>
         </svg>
-        <h2>Fun &amp; food</h2>
-        <strong>Bounce house</strong>
-        <div>Food for kids &amp; adults</div>
+        <h2 data-es="Juegos y comida">Fun &amp; food</h2>
+        <strong data-es="Castillo inflable">Bounce house</strong>
+        <div data-es="Comida para niños y adultos">
+          Food for kids &amp; adults
+        </div>
       </div>
     </section>
     <section id="rsvp">
       <form method="post">
-        <h2>Coming aboard?</h2>
-        <p>Use the same email to update your RSVP.</p>
+        <h2 data-es="¿Te subes al tren?">Coming aboard?</h2>
+        <p
+          data-es="Para cambiar tu respuesta, usa el mismo correo electrónico."
+        >
+          Use the same email to update your RSVP.
+        </p>
         <fieldset>
-          <legend>Will you be there?</legend>
+          <legend data-es="¿Van a venir?">Will you be there?</legend>
           <div class="pair">
             <label
-              ><input type="radio" name="going" value="yes" checked /> Yes,
-              we'll be there!</label
+              ><input type="radio" name="going" value="yes" checked />
+              <span data-es="¡Sí, vamos!">Yes, we'll be there!</span></label
             ><label
-              ><input type="radio" name="going" value="no" /> Can't make
-              it</label
+              ><input type="radio" name="going" value="no" />
+              <span data-es="No podemos ir">Can't make it</span></label
             >
           </div>
         </fieldset>
         <label
-          >Your name<input
-            required
-            name="name"
-            autocomplete="name"
-            maxlength="90"
+          ><span data-es="Tu nombre">Your name</span
+          ><input required name="name" autocomplete="name" maxlength="90"
         /></label>
         <label
-          >Email address<input
+          ><span data-es="Correo electrónico">Email address</span
+          ><input
             required
             type="email"
             name="email"
@@ -409,15 +449,13 @@
             maxlength="254"
         /></label>
         <label
-          >Phone number (optional)<input
-            type="tel"
-            name="phone"
-            autocomplete="tel"
-            maxlength="40"
+          ><span data-es="Teléfono (opcional)">Phone number (optional)</span
+          ><input type="tel" name="phone" autocomplete="tel" maxlength="40"
         /></label>
         <div class="pair" id="counts">
           <label
-            >Adults<input
+            ><span data-es="Adultos">Adults</span
+            ><input
               required
               type="number"
               name="adults"
@@ -425,7 +463,8 @@
               max="50"
               value="1" /></label
           ><label
-            >Kids<input
+            ><span data-es="Niños">Kids</span
+            ><input
               required
               type="number"
               name="kids"
@@ -434,14 +473,30 @@
               value="1"
           /></label>
         </div>
-        <button type="submit" class="button">Send RSVP →</button>
+        <button type="submit" class="button" data-es="Enviar respuesta →">
+          Send RSVP →
+        </button>
         <div role="status"></div>
         <div id="remembered" hidden>
-          Saved in this browser.
-          <button type="button" id="forget">Clear saved details</button>
+          <span data-es="Datos guardados en este navegador."
+            >Saved in this browser.</span
+          >
+          <button type="button" id="forget" data-es="Borrar datos guardados">
+            Clear saved details
+          </button>
         </div>
       </form>
     </section>
   </main>
+  <script>
+    if (document.documentElement.lang === "es") {
+      for (const el of document.querySelectorAll("[data-es]"))
+        el.textContent = el.dataset.es;
+      for (const el of document.querySelectorAll("[data-es-label]"))
+        el.setAttribute("aria-label", el.dataset.esLabel);
+      for (const el of document.querySelectorAll("[data-es-title]"))
+        el.title = el.dataset.esTitle;
+    }
+  </script>
   <script type="module" src="/app.js"></script>
 </html>

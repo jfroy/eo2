@@ -87,7 +87,7 @@ h1 {
   margin: 10px 0 26px;
   text-shadow: 0 0.045em #fff9e8;
 }
-h1 span {
+h1 > span {
   display: block;
   color: #ed422c;
   font-size: 0.73em;
@@ -659,7 +659,7 @@ button {
   cursor: pointer;
   margin: 0;
 }
-.appearance span {
+.appearance label > span {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -724,7 +724,7 @@ header:not(.paused) + .appearance .play-icon {
     right: 3.6vw;
     margin: 0;
   }
-  .appearance span {
+  .appearance label > span {
     padding: 10px clamp(9px, 1vw, 16px);
     font-size: 14px;
   }
@@ -779,12 +779,12 @@ header:not(.paused) + .appearance .play-icon {
     top: calc(var(--intro-height) * 0.375);
     right: calc(50% - var(--scene-width) * 0.464);
   }
-  .appearance span {
+  .appearance label > span {
     padding-block: clamp(7px, var(--intro-height) * 0.038, 10px);
   }
 }
 @media (min-width: 741px) and (max-width: 860px) {
-  .appearance span svg {
+  .appearance label > span svg {
     display: none;
   }
 }
@@ -792,7 +792,7 @@ header:not(.paused) + .appearance .play-icon {
   .appearance {
     margin-top: 5px;
   }
-  .appearance span {
+  .appearance label > span {
     padding: 13px clamp(7px, 3vw, 13px);
     font-size: 14px;
   }
@@ -803,7 +803,7 @@ header:not(.paused) + .appearance .play-icon {
     0 0.045em #102143,
     0 0 22px #ffc45d33;
 }
-.after-dark h1 span,
+.after-dark h1 > span,
 .after-dark h1 b {
   color: #ff7962;
 }
@@ -1008,7 +1008,7 @@ header:not(.paused) + .appearance .play-icon {
   body,
   .playground:after,
   .appearance,
-  .appearance span,
+  .appearance label > span,
   .details a,
   .details > div,
   #rsvp,
@@ -1022,7 +1022,7 @@ header:not(.paused) + .appearance .play-icon {
       border-color 0.48s;
   }
   h1,
-  h1 span,
+  h1 > span,
   h1 b,
   .tag,
   .bunting > g > path:first-child {
@@ -1236,4 +1236,26 @@ header:not(.paused) + .appearance .play-icon {
 }
 #launch-test textarea {
   width: 100%;
+}
+
+/* Keep the Spanish headline and its ticket button clear of the scene controls. */
+:lang(es) h1 > span {
+  font-size: 0.64em;
+}
+:lang(es) .rsvp-link {
+  padding-inline: 1em;
+}
+@media (max-width: 430px) {
+  :lang(es) .rsvp-link {
+    font-size: min(5.5vw, 22px);
+  }
+  :lang(es) form h2 {
+    font-size: min(8.5vw, 36px);
+  }
+  :lang(es) form .button {
+    font-size: min(6vw, 24px);
+  }
+  :lang(es) .appearance label > span {
+    padding-inline: 2vw;
+  }
 }

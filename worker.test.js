@@ -76,12 +76,13 @@ test("RSVP persistence, confirmation, changes and failures", async (t) => {
     mail.push(message);
     return { ok: true };
   });
-  const submit = (changes) =>
+  const submit = (changes, language = "en") =>
     worker.fetch(
       new Request("https://example.org/api/rsvp", {
         method: "POST",
         headers: {
           Origin: "https://example.org",
+          "Accept-Language": language,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -147,6 +148,22 @@ test("RSVP persistence, confirmation, changes and failures", async (t) => {
   );
   await submit({ phone: "  " });
   assert.equal(savedPhone(), null);
+  const spanish = "es-MX,es;q=0.9,en;q=0.8";
+  const invalid = await submit({ phone: "invalid" }, spanish);
+  assert.equal(invalid.status, 400);
+  assert.match((await invalid.json()).message, /teléfono/);
+  const accepted = await submit({}, spanish);
+  assert.match((await accepted.json()).message, /¡Todos a bordo!/);
+  const ticket = mail.at(-1);
+  assert.match(ticket.subject, /¡EO cumple 2 años!/);
+  for (const body of [ticket.text, ticket.html]) {
+    assert.match(body, /2 adultos y 1 niño/);
+    assert.match(body, /Sábado, 20 de marzo de 2027/);
+    assert.match(body.replaceAll("&nbsp;", " "), /9:00 a\. m\. – 1:00 p\. m\./);
+    assert.match(body, /\?lang=es#rsvp=/);
+  }
+  assert.equal((await prefill(tokenFrom(ticket))).status, 200);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM rsvps").get().n, 1);
   env.EMAIL.send.mock.mockImplementation(() => {
     throw Error();
   });

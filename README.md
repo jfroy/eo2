@@ -19,6 +19,14 @@ Keep deployment settings in the ignored `wrangler.jsonc` file and local secrets 
 - `npm test` uses SQLite and a simulated email transport.
 - `npm run dev -- --port 8792` and then `node check.mjs` in a second terminal checks local Chromium at four widths, writes screenshots under /tmp and submits a sample yes and no.
 
+## Guest languages
+
+The invitation uses the first English or Spanish entry in the browser’s language preferences, including regional variants. It defaults to English. Open `/?lang=es` or `/?lang=en` to preview a language. Remove the parameter to return to automatic selection. Both languages share one saved draft.
+
+The RSVP form, validation messages and confirmation ticket use the selected language. Spanish ticket links reopen the form in Spanish. The host dashboard and initial invitation emails are in English.
+
+Run `node check-language.mjs` to check language selection, screen sizes and the RSVP flow in Chromium with a local database and simulated email. Set `LANG_PREVIEWS` to a directory to save screenshots.
+
 ## Launch
 
 1. The invitation uses the full March 20 reservation window. Adjust public/party.js if guest hours differ.
