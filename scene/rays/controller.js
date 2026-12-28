@@ -62,19 +62,27 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
     get status() {
       return this.active ? tracer.resolution : "Off";
     },
-    async upgrade() {
+    async upgrade(rasterReady, parallel) {
       if (!automatic || reason || ready) return;
-      ready = true;
+      if (!parallel && !(await rasterReady)) return;
       const version = generation;
       let candidate;
       try {
         performance.mark("eo-upgrade");
         candidate = createTracer(renderer, scene, camera, sun, sky);
-        await candidate.prepare();
+        const linking = candidate.prepare();
+        performance.mark("eo-hybrid-queued");
+        await linking;
+        performance.mark("eo-prepared");
+        if (parallel && !(await rasterReady)) return candidate.dispose();
         // A layout change or context loss can invalidate this scene while
         // the GPU is still linking. Never attach stale materials to it.
-        if (version !== generation) return candidate.dispose();
-        performance.mark("eo-prepared");
+        if (version !== generation) {
+          candidate.dispose();
+          return this.upgrade(rasterReady, parallel);
+        }
+        performance.mark("eo-activate");
+        ready = true;
         tracer = candidate;
         tracer.install();
         quality.reset();

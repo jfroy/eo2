@@ -705,7 +705,7 @@ export function landscape(scene, trackPath, width, scale, route, lightsReady) {
   if (rayGeometry) {
     const surface = bake(matte);
     surface.material = surface.material.clone();
-    surface.material.userData.rayDefines = { MATTE_SURFACE: 1 };
+    surface.material.userData.matte = true;
     surface.userData.solid = false;
   }
   bake(ground);

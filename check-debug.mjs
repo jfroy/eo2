@@ -130,6 +130,11 @@ try {
     const extension = gl.getExtension,
       parameter = gl.getProgramParameter;
     const pending = new WeakSet();
+    const link = gl.linkProgram;
+    gl.linkProgram = function (program) {
+      performance.mark("test-link");
+      return link.call(this, program);
+    };
     gl.getExtension = function (name) {
       return name === "KHR_parallel_shader_compile"
         ? { COMPLETION_STATUS_KHR: 0x91b1 }
@@ -153,6 +158,28 @@ try {
   assert.ok(Number(await metric("Early shader start").nth(1).innerText()) >= 0);
   // The five programs are paint, decals, sprites, steam and balloons.
   assert.equal(await metric("Queued programs").nth(1).innerText(), "5");
+  const { order, programs, late } = await page.evaluate(() => {
+    // Equal timestamps are common with reduced timer precision.
+    const marks = performance.getEntriesByType("mark").map((m) => m.name);
+    const t = (key) => marks.indexOf("eo-" + key);
+    const links = marks.flatMap((name, i) => (name === "test-link" ? [i] : []));
+    return {
+      order:
+        t("hybrid-queued") <= t("compiled") &&
+        t("activate") >= Math.max(t("prepared"), t("frame")),
+      programs: links.filter(
+        (n) => n >= t("upgrade") && n <= t("hybrid-queued"),
+      ).length,
+      late: links.filter((n) => n > t("submit") && n <= t("hybrid-submit"))
+        .length,
+    };
+  });
+  assert.ok(
+    order,
+    "Queue the hybrid programs while raster links, then wait for raster to finish",
+  );
+  assert.equal(programs, 4, "Lighting, normals, trace and filter programs");
+  assert.equal(late, 0, "No shaders should first link during the hybrid draw");
   const elapsed = await metric("First 3D frame").nth(1).innerText();
   assert.ok(
     Number(elapsed) > 0 &&

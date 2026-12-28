@@ -1,6 +1,12 @@
 import * as T from "three";
 import { forest } from "./solids.js";
-import { vertex, fragment, filter } from "./trace.js";
+import {
+  vertex,
+  fragment,
+  filter,
+  normalVertex,
+  normalFragment,
+} from "./trace.js";
 
 // Tighten the direct highlights on metal and tint them with the finish.
 const metalLighting = `
@@ -16,10 +22,8 @@ if (rayEnabled) {
 // hard edges. Decals, glass, steam and lamp sprites retain their own shaders.
 const resolve = `
 if (rayEnabled) {
-  #ifdef MATTE_SURFACE
-    // Retain a faint highlight only while the ray pass is active.
-    outgoingLight-=.9*reflectedLight.directSpecular;
-  #endif
+  // Retain a faint highlight only while the ray pass is active.
+  if (matte) outgoingLight-=.9*reflectedLight.directSpecular;
   vec2 rayUV = gl_FragCoord.xy / viewportSize;
   vec2 size = vec2(textureSize(rayNormals,0));
   vec2 center=rayUV*size-.5;
@@ -42,23 +46,21 @@ if (rayEnabled) {
     bounce/=weight;
     outgoingLight*=1.-.68*bounce.a;
     outgoingLight+=diffuseColor.rgb*bounce.rgb*.59;
-    #ifndef MATTE_SURFACE
-    glossy/=weight;
-    // Matte grass and foliage, polished paint, metal and lacquered wood.
-    float green=step(max(diffuseColor.r,diffuseColor.b)*1.22,diffuseColor.g);
-    float grazing=pow(1.-max(0.,dot(normal,vec3(0.,0.,1.))),4.);
-    vec3 albedo=diffuseColor.rgb;
-    float wood=1.-smoothstep(.03,.16,length(albedo-vec3(1.,.597,.223)));
-    float glass=1.-smoothstep(.03,.18,length(albedo-vec3(.181,.716,.93)));
-    float sheen=mix(.045+.22*grazing,.008,green);
-    sheen+=.14*wood+.28*glass;
-    vec3 tint=mix(vec3(.57)+.43*albedo,vec3(1.),glass);
-    #ifdef METAL_FINISH
+    if (!matte) {
+      glossy/=weight;
+      // Matte grass and foliage, polished paint, metal and lacquered wood.
+      float green=step(max(diffuseColor.r,diffuseColor.b)*1.22,diffuseColor.g);
+      float grazing=pow(1.-max(0.,dot(normal,vec3(0.,0.,1.))),4.);
+      vec3 albedo=diffuseColor.rgb;
+      float wood=1.-smoothstep(.03,.16,length(albedo-vec3(1.,.597,.223)));
+      float glass=1.-smoothstep(.03,.18,length(albedo-vec3(.181,.716,.93)));
+      float sheen=mix(.045+.22*grazing,.008,green);
+      sheen+=.14*wood+.28*glass;
+      vec3 tint=mix(vec3(.57)+.43*albedo,vec3(1.),glass);
       sheen=mix(sheen,.55+.35*grazing,vMetalness);
       tint=mix(tint,mix(albedo,vec3(1.),grazing),vMetalness);
-    #endif
-    outgoingLight=mix(outgoingLight,glossy*tint,sheen);
-    #endif
+      outgoingLight=mix(outgoingLight,glossy*tint,sheen);
+    }
   }
 }
 `;
@@ -73,7 +75,11 @@ export function createTracer(renderer, scene, camera, sun, sky) {
   const blur = [0, 1].map(
     () => new T.WebGLRenderTarget(1, 1, { count: 2, depthBuffer: false }),
   );
-  const normals = new T.MeshNormalMaterial();
+  const normals = new T.RawShaderMaterial({
+    vertexShader: normalVertex,
+    fragmentShader: normalFragment,
+    glslVersion: T.GLSL3,
+  });
   const tree = forest(scene);
   const lights = [];
   scene.traverse((m) => {
@@ -142,53 +148,47 @@ export function createTracer(renderer, scene, camera, sun, sky) {
     materials.set(mesh.material, mesh.geometry);
   });
   function finish(paint) {
-    // Only the ray pass distinguishes matte roads and the metallic engine.
-    paint.defines = paint.userData.rayDefines;
+    // One lighting program for the entire town. Default metalness is zero,
+    // while the track and road opt out of glossy reflections per material.
     paint.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, composite);
-      if (paint.defines?.METAL_FINISH) {
-        shader.vertexShader =
-          `attribute float metalness;
-          varying float vMetalness;
-          ` +
-          shader.vertexShader.replace(
-            "#include <color_vertex>",
-            "#include <color_vertex>\nvMetalness = metalness;",
-          );
-        shader.fragmentShader =
-          "varying float vMetalness;\n" +
-          shader.fragmentShader.replace(
-            "#include <lights_phong_fragment>",
-            metalLighting,
-          );
-      }
+      shader.uniforms.matte = { value: !!paint.userData.matte };
+      shader.vertexShader =
+        `attribute float metalness;
+        varying float vMetalness;
+        ` +
+        shader.vertexShader.replace(
+          "#include <color_vertex>",
+          "#include <color_vertex>\nvMetalness = metalness;",
+        );
       shader.fragmentShader =
         `
         uniform highp sampler2D rayNormals,rayDepth,rayGloss,rayBounce;
         uniform vec2 viewportSize;
-        uniform bool rayEnabled;
+        varying float vMetalness;
+        uniform bool rayEnabled, matte;
       ` +
-        shader.fragmentShader.replace(
-          "#include <opaque_fragment>",
-          resolve + "\n#include <opaque_fragment>",
-        );
+        shader.fragmentShader
+          .replace("#include <lights_phong_fragment>", metalLighting)
+          .replace(
+            "#include <opaque_fragment>",
+            resolve + "\n#include <opaque_fragment>",
+          );
     };
     paint.needsUpdate = true;
   }
 
   let installed = false;
-  const temporary = [];
+  let sample;
   // Compile with the real light counts and vertex attributes. Keep rendering
   // with the unmodified raster materials until the new programs are ready.
   function prepare() {
     const samples = new T.Group();
-    for (const [paint, geometry] of materials) {
-      const copy = paint.clone();
-      finish(copy);
-      samples.add(new T.Mesh(geometry, copy));
-      temporary.push(copy);
-    }
-    for (const pass of [material, filters[0]])
+    const [paint, geometry] = materials.entries().next().value;
+    sample = paint.clone();
+    finish(sample);
+    samples.add(new T.Mesh(geometry, sample));
+    for (const pass of [normals, material, filters[0]])
       samples.add(new T.Mesh(quad.geometry, pass));
     return renderer.compileAsync(samples, camera, scene);
   }
@@ -200,8 +200,8 @@ export function createTracer(renderer, scene, camera, sun, sky) {
     for (const paint of materials.keys()) finish(paint);
   }
   function releaseSamples() {
-    for (const copy of temporary) copy.dispose();
-    temporary.length = 0;
+    sample?.dispose();
+    sample = null;
   }
   function draw(enabled, width) {
     composite.rayEnabled.value = enabled;
@@ -272,7 +272,6 @@ export function createTracer(renderer, scene, camera, sun, sky) {
         if (mesh.isMesh) mesh.layers.disable(1);
       });
       for (const paint of materials.keys()) {
-        delete paint.defines;
         delete paint.onBeforeCompile;
         paint.needsUpdate = true;
       }

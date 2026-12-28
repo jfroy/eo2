@@ -182,6 +182,12 @@ function afterFrame(done) {
   requestAnimationFrame(poll);
 }
 
+// Compile in parallel when supported, but don't switch materials until the
+// raster frame has had a chance to finish, even when shader caches are warm.
+let releaseRaster;
+const rasterReady = new Promise((resolve) => {
+  releaseRaster = resolve;
+});
 let first = true,
   starting = true,
   hybrid = false;
@@ -264,7 +270,7 @@ function draw(timestamp) {
     afterFrame((complete) => {
       starting = false;
       performance.mark(complete ? "eo-frame" : "eo-frame-missed");
-      if (!lost) rays.upgrade();
+      releaseRaster(!lost);
     });
   }
   if (benchmark && rays.active && !hybrid) {
@@ -327,6 +333,7 @@ export async function init() {
   performance.mark("eo-compile-queued");
   if (benchmark)
     performance.mark("eo-programs", { detail: renderer.info.programs.length });
+  rays.upgrade(rasterReady, parallel);
   if (parallel) await linking;
   performance.mark("eo-compiled");
   if (phone !== compact.matches) layout();

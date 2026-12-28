@@ -54,6 +54,10 @@ function report() {
     "First draw submitted": time("submit"),
     "GPU wait Δ": difference("frame", "submit"),
     "Hybrid prep Δ": difference("prepared", "upgrade"),
+    "Hybrid link Δ": difference("prepared", "hybrid-queued"),
+    "Wait after raster Δ": difference("activate", "frame"),
+    "Hybrid draw Δ": difference("hybrid-submit", "activate"),
+    "Hybrid GPU wait Δ": difference("hybrid", "hybrid-submit"),
     "Scene transfer (KiB)": ms(scene?.transferSize / 1024),
     Canvas: canvas.width + "×" + canvas.height,
     "Parallel shaders": mark("parallel") ? "Yes" : "No",
@@ -70,7 +74,7 @@ function show(current) {
     <summary>Startup test · ${mode}</summary>
     <div>
       <table><thead><tr><th>Time in ms</th><th>First</th><th>Reload</th></tr></thead><tbody></tbody></table>
-      <p>Times from navigation. Δ shows duration. GPU completion is sampled once per frame.</p>
+      <p>Times from navigation. Δ shows duration. Hybrid prep can overlap raster startup. GPU completion is sampled once per frame.</p>
       <button type="button" class="reload">Test reload</button>
       <button type="button" class="copy">Copy results</button>
       <p role="status"></p>

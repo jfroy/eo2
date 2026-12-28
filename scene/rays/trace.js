@@ -1,5 +1,26 @@
 // The camera's first hit comes from the raster depth and normal pass. Both
 // secondary rays travel in 3D, so even a hidden or off-screen toy can be hit.
+// Rigid meshes only. A raw program keeps the same cache key while preparing
+// on the canvas and drawing into the offscreen, unlit normal target.
+export const normalVertex = `
+in vec3 position, normal;
+uniform mat4 modelViewMatrix, projectionMatrix;
+uniform mat3 normalMatrix;
+out vec3 viewNormal;
+void main(){
+  viewNormal=normalize(normalMatrix * normal);
+  gl_Position=projectionMatrix * (modelViewMatrix * vec4(position,1.));
+}
+`;
+export const normalFragment = `
+precision highp float;
+in vec3 viewNormal;
+out vec4 encoded;
+void main(){
+  encoded=vec4(normalize(viewNormal)*.5+.5,1.);
+}
+`;
+
 export const vertex = `
 in vec3 position;
 void main(){gl_Position=vec4(position.xy,0.,1.);}

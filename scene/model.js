@@ -21,15 +21,13 @@ export const navy = 0x152c47,
 class ToyPaint extends T.MeshPhongMaterial {
   constructor(options) {
     super({ vertexColors: true, blending: T.NoBlending, ...options });
-    this.defaultAttributeValues = { color: [1, 1, 1] };
+    this.defaultAttributeValues = { color: [1, 1, 1], metalness: [0] };
   }
 }
 const paint = new ToyPaint({
   specular: 0x26221f,
   shininess: 25,
 });
-const metalPaint = paint.clone();
-metalPaint.userData.rayDefines = { METAL_FINISH: 1 };
 const materials = new Map();
 export function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group();
@@ -124,10 +122,7 @@ export function bake(g, metals) {
   });
   if (!geometries.length) return;
   for (const m of remove) m.removeFromParent();
-  const model = new T.Mesh(
-    mergeGeometries(geometries),
-    rayGeometry && metals ? metalPaint : paint,
-  );
+  const model = new T.Mesh(mergeGeometries(geometries), paint);
   if (rayGeometry) bindParts(model, parts);
   model.castShadow = model.receiveShadow = true;
   g.add(model);
