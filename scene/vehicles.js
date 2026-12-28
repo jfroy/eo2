@@ -23,7 +23,17 @@ import {
   steel,
 } from "./model.js";
 
-function wheels(g, xs, r, offset, rail) {
+// Polished brass and steel, with softer highlights on painted metal.
+const engineMetals = new Map([
+  [gold, 0.94],
+  [steel, 0.9],
+  [blue, 0.68],
+  [navy, 0.42],
+  [red, 0.35],
+  [brick, 0.35],
+]);
+
+function wheels(g, xs, r, offset, rail, metals) {
   const result = [];
   for (const x of xs) {
     const axle = group(g, x, r, 0);
@@ -68,7 +78,7 @@ function wheels(g, xs, r, offset, rail) {
             6,
           );
     }
-    bake(axle);
+    bake(axle, metals);
     result.push(axle);
   }
   return (distance) => {
@@ -80,6 +90,7 @@ export function trainCar(parent, type) {
   const loco = type === "engine",
     van = type === "caboose";
   const length = loco ? 4.35 : van ? 3.65 : 3.1;
+  const metals = loco ? engineMetals : null;
   shadow(g, 0, 0.018, 0, length * 1.28, 2);
   const roll = wheels(
     g,
@@ -87,6 +98,7 @@ export function trainCar(parent, type) {
     0.44,
     0.62,
     true,
+    metals,
   );
   box(g, navy, 0, 0.55, 0, length + 0.38, 0.19, 0.32, 0.08);
   box(g, maple, 0, 0.83, 0, length, 0.36, 1.43, 0.1);
@@ -163,7 +175,7 @@ export function trainCar(parent, type) {
     for (const s of [-1, 1])
       box(g, green, 0, 1.17, 0.69 * s, 3, 0.34, 0.13, 0.05);
   }
-  bake(g);
+  bake(g, metals);
   if (!loco) return { g, length, roll };
   const links = group(g);
   for (const s of [-1, 1]) {
@@ -171,7 +183,7 @@ export function trainCar(parent, type) {
     for (const x of [-1.39, -0.24, 1.14])
       cyl(links, ivory, x, 0.44, 0.86 * s, 0.082, 0.055, "z");
   }
-  bake(links);
+  bake(links, metals);
   return {
     g,
     length,

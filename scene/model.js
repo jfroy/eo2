@@ -20,6 +20,8 @@ const paint = new T.MeshPhongMaterial({
   specular: 0x26221f,
   shininess: 25,
 });
+const metalPaint = preview ? paint.clone() : null;
+if (metalPaint) metalPaint.defines = { METAL_FINISH: 1 };
 const materials = new Map();
 export function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group();
@@ -77,7 +79,7 @@ export function rod(p, c, a, b, r) {
 }
 
 // Bake fixed parts of each toy into one mesh. Hinges, wheels and shutters stay independent.
-export function bake(g) {
+export function bake(g, metals) {
   const parts = [];
   const geometries = [],
     remove = [];
@@ -95,12 +97,23 @@ export function bake(g) {
       colors = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) m.material.color.toArray(colors, i * 3);
     geo.setAttribute("color", new T.BufferAttribute(colors, 3));
+    // Preserve each part's finish without splitting the toy into more draw calls.
+    if (preview && metals) {
+      const amount = metals.get(m.material.color.getHex()) ?? 0;
+      geo.setAttribute(
+        "metalness",
+        new T.BufferAttribute(new Float32Array(count).fill(amount), 1),
+      );
+    }
     geometries.push(geo);
     remove.push(m);
   });
   if (!geometries.length) return;
   for (const m of remove) m.removeFromParent();
-  const model = new T.Mesh(mergeGeometries(geometries), paint);
+  const model = new T.Mesh(
+    mergeGeometries(geometries),
+    preview && metals ? metalPaint : paint,
+  );
   if (preview) bindParts(model, parts);
   model.castShadow = model.receiveShadow = true;
   g.add(model);

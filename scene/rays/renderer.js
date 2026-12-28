@@ -2,6 +2,15 @@ import * as T from "three";
 import { forest } from "./solids.js";
 import { vertex, fragment, filter } from "./trace.js";
 
+// Tighten the direct highlights on metal and tint them with the finish.
+const metalLighting = `
+#include <lights_phong_fragment>
+if (rayEnabled) {
+  material.specularColor += vMetalness * mix(vec3(.14), diffuseColor.rgb, .26);
+  material.specularShininess = mix(shininess, 105., vMetalness);
+}
+`;
+
 // Resolve the lower resolution ray buffers on the original high-resolution
 // meshes. Reject neighbours across silhouettes, depth discontinuities and
 // hard edges. Decals, glass, steam and lamp sprites retain their own shaders.
@@ -43,8 +52,12 @@ if (rayEnabled) {
     float glass=1.-smoothstep(.03,.18,length(albedo-vec3(.181,.716,.93)));
     float sheen=mix(.045+.22*grazing,.008,green);
     sheen+=.14*wood+.28*glass;
-    glossy*=mix(vec3(.57)+.43*albedo,vec3(1.),glass);
-    outgoingLight=mix(outgoingLight,glossy,sheen);
+    vec3 tint=mix(vec3(.57)+.43*albedo,vec3(1.),glass);
+    #ifdef METAL_FINISH
+      sheen=mix(sheen,.55+.35*grazing,vMetalness);
+      tint=mix(tint,mix(albedo,vec3(1.),grazing),vMetalness);
+    #endif
+    outgoingLight=mix(outgoingLight,glossy*tint,sheen);
     #endif
   }
 }
@@ -132,6 +145,22 @@ export function createTracer(renderer, scene, camera, sun, sky) {
   for (const paint of materials) {
     paint.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, composite);
+      if (paint.defines?.METAL_FINISH) {
+        shader.vertexShader =
+          `attribute float metalness;
+          varying float vMetalness;
+          ` +
+          shader.vertexShader.replace(
+            "#include <color_vertex>",
+            "#include <color_vertex>\nvMetalness = metalness;",
+          );
+        shader.fragmentShader =
+          "varying float vMetalness;\n" +
+          shader.fragmentShader.replace(
+            "#include <lights_phong_fragment>",
+            metalLighting,
+          );
+      }
       shader.fragmentShader =
         `
         uniform highp sampler2D rayNormals,rayDepth,rayGloss,rayBounce;
