@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <title>Guest list · The EO Express</title>
+    <link rel="stylesheet" href="/admin/style.css" />
+    <script type="module" src="/admin/app.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="train" viewBox="0 0 36 36">
+        <path
+          d="M5 9h12v13H5zM17 14h10a4 4 0 0 1 4 4v4H17M4 9h14m5 5V8h5v6M22 8h7M4 22h28l2 5h-4M9 13h4v5H9z"
+        />
+        <circle cx="11" cy="26" r="4" />
+        <circle cx="25" cy="26" r="4" />
+        <path d="M11 26h14" />
+      </symbol>
+      <symbol id="people" viewBox="0 0 24 24">
+        <circle cx="9" cy="7" r="4" />
+        <path
+          d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-18a4 4 0 0 1 0 8m2 3a5 5 0 0 1 4 5v2"
+        />
+      </symbol>
+      <symbol id="person" viewBox="0 0 24 24">
+        <circle cx="12" cy="7" r="4" />
+        <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+      </symbol>
+      <symbol id="kid" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M13 3c-3 1-4 5 0 4m-4 4v1m6-1v1m-6 3q3 3 6 0" />
+      </symbol>
+      <symbol id="no" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="m9 9 6 6m0-6-6 6" />
+      </symbol>
+      <symbol id="upload" viewBox="0 0 24 24">
+        <path d="M12 16V3m-5 5 5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4" />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 3v13m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4" />
+      </symbol>
+      <symbol id="search" viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15 15 6 6" />
+      </symbol>
+      <symbol id="pen" viewBox="0 0 24 24">
+        <path d="m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1zM14 5l5 5" />
+      </symbol>
+      <symbol id="exit" viewBox="0 0 24 24">
+        <path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5" />
+      </symbol>
+      <symbol id="plus" viewBox="0 0 24 24">
+        <path d="M12 4v16M4 12h16" />
+      </symbol>
+      <symbol id="external" viewBox="0 0 24 24">
+        <path d="M5 19 19 5M7 5h12v12" />
+      </symbol>
+      <symbol id="reload" viewBox="0 0 24 24">
+        <path d="M21 4v6h-6m6 0a9 9 0 1 0-2 8" />
+      </symbol>
+    </svg>
+    <header>
+      <nav>
+        <strong
+          ><i
+            ><svg><use href="#train" /></svg></i
+          >The EO Express</strong
+        >
+        <a href="/" target="_blank" rel="noopener"
+          >Invitation <svg><use href="#external" /></svg
+        ></a>
+        <button id="access">
+          <svg><use href="#people" /></svg>Host access
+        </button>
+        <a href="/cdn-cgi/access/logout" aria-label="Sign out" title="Sign out"
+          ><svg><use href="#exit" /></svg
+        ></a>
+      </nav>
+    </header>
+    <main>
+      <section class="ticket" aria-label="Attendance totals">
+        <div class="banner">
+          <div>
+            <h1>Guest list</h1>
+            <p id="date"></p>
+          </div>
+        </div>
+        <div class="totals">
+          <div>
+            <i
+              ><svg><use href="#people" /></svg></i
+            ><b id="total">–</b>Guests coming
+          </div>
+          <div>
+            <i
+              ><svg><use href="#person" /></svg></i
+            ><b id="adults">–</b>Adults
+          </div>
+          <div>
+            <i
+              ><svg><use href="#kid" /></svg></i
+            ><b id="kids">–</b>Kids
+          </div>
+          <div>
+            <i
+              ><svg><use href="#no" /></svg></i
+            ><b id="declined">–</b>Declined RSVPs
+          </div>
+        </div>
+      </section>
+      <div id="notice" role="status"></div>
+      <section class="panel">
+        <div class="bar">
+          <h2>RSVPs <span id="count"></span></h2>
+          <button
+            class="icon"
+            id="refresh"
+            title="Refresh list"
+            aria-label="Refresh list"
+          >
+            <svg><use href="#reload" /></svg>
+          </button>
+          <div class="actions">
+            <button id="import">
+              <svg><use href="#upload" /></svg>Import<span> CSV</span>
+            </button>
+            <a href="/admin/api/export.csv" title="Export all replies"
+              ><svg><use href="#download" /></svg>Export<span> CSV</span></a
+            >
+            <button class="primary" id="add">
+              <svg><use href="#plus" /></svg>Add RSVP
+            </button>
+          </div>
+        </div>
+        <div class="filters">
+          <label class="search"
+            ><svg><use href="#search" /></svg
+            ><input
+              type="search"
+              id="query"
+              aria-label="Search guests"
+              placeholder="Name, email or phone"
+          /></label>
+          <div class="tabs" role="group" aria-label="Filter replies">
+            <button aria-pressed="true" data-status="all">All</button>
+            <button aria-pressed="false" data-status="yes">Attending</button>
+            <button aria-pressed="false" data-status="no">Declined</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Guest</th>
+              <th>Phone</th>
+              <th>Response</th>
+              <th>Adults</th>
+              <th>Kids</th>
+              <th>Updated</th>
+              <th aria-label="Actions"></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <template id="row">
+          <tr>
+            <td>
+              <div class="guest">
+                <i></i>
+                <div><strong></strong><a></a></div>
+              </div>
+            </td>
+            <td class="phone"></td>
+            <td><span class="badge"></span></td>
+            <td class="number"></td>
+            <td class="number"></td>
+            <td><time></time></td>
+            <td>
+              <button class="icon edit">
+                <svg><use href="#pen" /></svg>
+              </button>
+            </td>
+          </tr>
+        </template>
+        <div id="empty">
+          <svg><use href="#train" /></svg>
+          <h3>Loading replies…</h3>
+          <p></p>
+        </div>
+      </section>
+    </main>
+    <dialog id="editor" aria-labelledby="edit-title">
+      <form id="reply">
+        <h2 id="edit-title">Add RSVP</h2>
+        <label
+          >Guest name<input
+            name="name"
+            maxlength="90"
+            required
+            autocomplete="off"
+        /></label>
+        <label
+          >Email<input
+            name="email"
+            type="email"
+            maxlength="254"
+            required
+            autocomplete="off"
+        /></label>
+        <label
+          >Phone (optional)<input
+            name="phone"
+            type="tel"
+            maxlength="40"
+            autocomplete="off"
+        /></label>
+        <label
+          >Response<select name="going">
+            <option value="yes">Attending</option>
+            <option value="no">Declined</option>
+          </select></label
+        >
+        <div class="counts">
+          <label
+            >Adults<input
+              name="adults"
+              type="number"
+              min="1"
+              max="50"
+              value="1"
+              required
+          /></label>
+          <label
+            >Kids<input
+              name="kids"
+              type="number"
+              min="0"
+              max="50"
+              value="1"
+              required
+          /></label>
+        </div>
+        <p>Host changes won’t send email to guests.</p>
+        <div class="error" role="alert"></div>
+        <footer>
+          <button type="button" class="danger" id="remove">Delete</button
+          ><button type="button" data-close>Cancel</button
+          ><button class="primary">Save RSVP</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="delete" aria-labelledby="delete-title">
+      <h2 id="delete-title">Delete RSVP?</h2>
+      <p id="description"></p>
+      <div class="error" role="alert"></div>
+      <footer>
+        <button data-close autofocus>Cancel</button
+        ><button class="primary" id="confirm">Delete RSVP</button>
+      </footer>
+    </dialog>
+    <dialog id="csv" aria-labelledby="csv-title">
+      <h2 id="csv-title">Import RSVPs</h2>
+      <p>
+        Choose a CSV with up to 500 replies. Use <strong>yes</strong> or
+        <strong>no</strong> for going. Phone is optional.
+      </p>
+      <a class="link" id="template" download="eo-template.csv"
+        >Download CSV template</a
+      >
+      <label
+        >CSV file<input id="file" type="file" accept=".csv,text/csv"
+      /></label>
+      <p>
+        Matching emails update existing replies. A blank phone clears it. Omit
+        the phone column to keep existing numbers. No emails will be sent.
+      </p>
+      <div id="preview" role="status"></div>
+      <div class="error" role="alert"></div>
+      <footer>
+        <button data-close>Cancel</button
+        ><button class="primary" disabled id="apply">Import</button>
+      </footer>
+    </dialog>
+    <dialog id="session" aria-labelledby="session-title">
+      <h2 id="session-title">Sign in again</h2>
+      <p>We couldn’t verify your session. Sign in to reopen the guest list.</p>
+      <a class="link" href="/admin">Return to sign-in</a>
+    </dialog>
+    <dialog id="sharing" aria-labelledby="share-title">
+      <h2 id="share-title">Host access</h2>
+      <p>Signed in as <strong id="identity"></strong></p>
+      <p>
+        Both parents can use <strong>parents@lesroy.net</strong> to receive a
+        one-time sign-in code. Share the guest list link with the other parent.
+      </p>
+      <button id="copy">Copy guest list link</button>
+      <h3>Invite another host</h3>
+      <p>
+        In
+        <a
+          class="link"
+          href="https://one.dash.cloudflare.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Cloudflare Zero Trust</a
+        >, open Access controls → Applications → The EO Express – Guest list.
+        Add their email to the Include list in
+        <strong>EO guest list hosts</strong>, then share the link. Hosts can
+        edit, export and delete all replies.
+      </p>
+      <a id="invite" class="link">Draft an invitation in your email app</a>
+      <div role="status"></div>
+      <footer>
+        <a href="/cdn-cgi/access/logout">Sign out</a
+        ><button class="primary" data-close>Done</button>
+      </footer>
+    </dialog>
+  </body>
+</html>

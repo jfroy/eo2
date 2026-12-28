@@ -15,6 +15,18 @@ Local D1 persists under .wrangler. Cloudflare Email Sending is simulated locally
 5. Production uses the Worker secret `RSVP_LINK_KEY` for email links. Preserve it on redeploy. For a new environment only, generate a new 32-byte key with `openssl rand -base64 32 | npx wrangler secret put RSVP_LINK_KEY`. For local email links use a separate base64-encoded 32-byte key in `.dev.vars`. Without a key the email uses the ordinary form link.
 6. Run `npx wrangler deploy` for eo2.lesroy.net. Test a yes and a decline with your own address and check the inbox before sharing.
 
+## Host dashboard
+
+Open [the guest list](https://eo2.lesroy.net/admin) and enter `parents@lesroy.net`. Both parents receive the one-time code. Enter it in the browser that requested it. A session lasts 12 hours. Host edits and imports don't send confirmation emails.
+
+For a separate host login, add the person's email to the **EO guest list hosts** allow policy on **The EO Express – Guest list** in Cloudflare Zero Trust under Access applications. Then use **Host access** in the dashboard to share the link. Removing an email and revoking its active sessions there withdraws access. Treat everyone who receives mail at the shared address as a host.
+
+Keep `eo2.lesroy.net/admin` and all nested paths behind that Access application. The Worker also checks the signed Access token on every admin API call. If you replace the application, update the audience and issuer in `admin/api.js` and its local test fixture.
+
+CSV imports accept up to 500 replies and 256 KB per file. Use the template or an export with columns `name,email,going,adults,kids` and optional `phone,updated_at`. Use yes or no for going. Email matches an existing reply, a blank phone clears it, omitting the phone column keeps it, and updated_at is ignored. Check the preview before applying. Rows absent from the CSV remain untouched. Exports include all replies and private contact information.
+
+Run `node check-admin.mjs` to test mobile and desktop in Chromium with fictional guests, a temporary signing key and an in-memory database. Local Wrangler serves the dashboard shell but the API requires a valid Access token.
+
 ## Guest list
 
 Run `npx wrangler d1 execute DB --remote --command "SELECT name,email,phone,going,adults,kids,updated_at FROM rsvps ORDER BY name"` privately. For totals use `SELECT SUM(adults), SUM(kids) FROM rsvps WHERE going='yes'`.

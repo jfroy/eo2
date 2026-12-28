@@ -1,0 +1,36 @@
+// Use the same RSVP rules for the invitation, host edits and CSV imports.
+export function validateGuest(data) {
+  const name = typeof data?.name === "string" ? data.name.trim() : "";
+  const email =
+    typeof data?.email === "string" ? data.email.trim().toLowerCase() : "";
+  const phone = typeof data?.phone === "string" ? data.phone.trim() : "";
+  if (
+    (data?.phone != null && typeof data.phone !== "string") ||
+    phone.length > 40 ||
+    (phone &&
+      (!/^\+?[\d ().\-]+(?:\s*(?:ext\.?|x|#)\s*\d+)?$/i.test(phone) ||
+        phone.replace(/\D/g, "").length < 7))
+  )
+    return { error: "Check the phone number or leave it blank." };
+  const going = data?.going;
+  const adults = going === "yes" ? Number(data.adults) : 0;
+  const kids = going === "yes" ? Number(data.kids) : 0;
+  if (
+    !name ||
+    name.length > 90 ||
+    email.length > 254 ||
+    !/^[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) ||
+    !["yes", "no"].includes(going) ||
+    (going === "yes" &&
+      (!Number.isInteger(adults) ||
+        adults < 1 ||
+        adults > 50 ||
+        !Number.isInteger(kids) ||
+        kids < 0 ||
+        kids > 50 ||
+        data.kids == null ||
+        data.kids === ""))
+  )
+    return { error: "Check your name, email and guest counts." };
+  return { name, email, phone: phone || null, going, adults, kids };
+}

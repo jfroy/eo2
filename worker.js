@@ -1,3 +1,5 @@
+import { validateGuest } from "./guest.js";
+import { serveAdmin } from "./admin/api.js";
 import { date, time } from "./public/party.js";
 
 const invitation = "https://eo2.lesroy.net";
@@ -243,6 +245,7 @@ const reply = (message, status = 200) => Response.json({ message }, { status });
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/admin/api/")) return serveAdmin(request, env);
     const prefill = url.pathname === "/api/rsvp/prefill";
     if (!prefill && url.pathname !== "/api/rsvp")
       return new Response("Not found", { status: 404 });
@@ -269,38 +272,9 @@ export default {
         return reply("Invalid RSVP link.", 400);
       }
     }
-    const name = typeof data?.name === "string" ? data.name.trim() : "";
-    const email =
-      typeof data?.email === "string" ? data.email.trim().toLowerCase() : "";
-    const phone = typeof data?.phone === "string" ? data.phone.trim() : "";
-    if (
-      (data?.phone != null && typeof data.phone !== "string") ||
-      phone.length > 40 ||
-      (phone &&
-        (!/^\+?[\d ().\-]+(?:\s*(?:ext\.?|x|#)\s*\d+)?$/i.test(phone) ||
-          phone.replace(/\D/g, "").length < 7))
-    )
-      return reply("Check the phone number or leave it blank.", 400);
-    const going = data?.going;
-    const adults = going === "yes" ? Number(data.adults) : 0;
-    const kids = going === "yes" ? Number(data.kids) : 0;
-    if (
-      !name ||
-      name.length > 90 ||
-      email.length > 254 ||
-      !/^[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) ||
-      !["yes", "no"].includes(going) ||
-      (going === "yes" &&
-        (!Number.isInteger(adults) ||
-          adults < 1 ||
-          adults > 50 ||
-          !Number.isInteger(kids) ||
-          kids < 0 ||
-          kids > 50 ||
-          data.kids == null ||
-          data.kids === ""))
-    )
-      return reply("Check your name, email and guest counts.", 400);
+    const guest = validateGuest(data);
+    if (guest.error) return reply(guest.error, 400);
+    const { name, email, phone, going, adults, kids } = guest;
     let fields;
     try {
       fields = await env.DB.prepare(
@@ -312,15 +286,7 @@ export default {
         RETURNING name,email,phone,going,adults,kids`,
       )
         // Older forms omit phone. An explicitly blank field clears it.
-        .bind(
-          email,
-          name,
-          going,
-          adults,
-          kids,
-          phone || null,
-          Number("phone" in data),
-        )
+        .bind(email, name, going, adults, kids, phone, Number("phone" in data))
         .first();
     } catch {
       return reply("Couldn’t save your RSVP. Please try again.", 503);

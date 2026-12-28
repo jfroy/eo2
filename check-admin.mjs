@@ -1,0 +1,139 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { setup } from "./admin/fixture.js";
+const origin = "https://invitation.test";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+});
+const { handle, close } = await setup();
+let expired = false;
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 960 },
+  });
+  const errors = [];
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/*", async (route) => {
+    const req = route.request(),
+      url = new URL(req.url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname.startsWith("/admin/api/")) {
+      const response = await handle(
+        new Request(req.url(), {
+          method: req.method(),
+          headers: req.headers(),
+          body: req.postData(),
+        }),
+        expired ? null : undefined,
+      );
+      return route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: Buffer.from(await response.arrayBuffer()),
+      });
+    }
+    return route.fulfill({
+      path: join(
+        "public",
+        url.pathname === "/admin" ? "/admin/index.html" : url.pathname,
+      ),
+    });
+  });
+  const snap = async (name) => {
+    if (process.env.ADMIN_PREVIEWS)
+      await page.screenshot({
+        path: join(process.env.ADMIN_PREVIEWS, name + ".png"),
+      });
+  };
+  const click = (s) => page.locator(s).click();
+  await page.goto(origin + "/admin");
+  await page.getByText("No replies yet").waitFor();
+  await snap("empty");
+  await click("#add");
+  await page.fill("[name=name]", "Maya Chen");
+  await page.fill("[name=email]", "maya@example.org");
+  await page.fill("[name=phone]", "(415) 555-0104");
+  await click("#reply .primary");
+  await page.getByText("RSVP added.").waitFor();
+  assert.equal(await page.textContent("#total"), "2");
+  await click("#import");
+  const select = (text) =>
+    page.setInputFiles("#file", {
+      name: "sample.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(text),
+    });
+  await select("bad,columns");
+  await page.locator("#csv .error:not(:empty)").waitFor();
+  assert.ok(await page.isDisabled("#apply"));
+  await select(
+    "name,email,going,adults,kids\nMaya Chen,maya@example.org,yes,2,2\nAri Rivera,ari@example.org,no,0,0\nSam Lee,sam@example.org,yes,1,1\nOlivia Baker,olivia@example.org,yes,2,1",
+  );
+  await page.getByText(/3 new · 1 updated/).waitFor();
+  await snap("preview");
+  await click("#apply");
+  await page.getByText("Imported 4 replies.").waitFor();
+  assert.equal(await page.textContent("#total"), "9");
+  assert.equal(await page.textContent("#declined"), "1");
+  await click("#refresh");
+  await page.locator("#refresh:enabled").waitFor();
+  for (const width of [1280, 870, 768, 393, 320]) {
+    await page.setViewportSize({ width, height: width < 600 ? 852 : 960 });
+    await page.emulateMedia({
+      colorScheme: [768, 393].includes(width) ? "dark" : "light",
+    });
+    await snap(String(width));
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+    assert.ok(
+      await page.evaluate(() =>
+        [...document.querySelectorAll(".bar,.filters,tr")].every(
+          (e) => e.scrollWidth <= e.clientWidth + 1,
+        ),
+      ),
+    );
+  }
+  await click("[data-status=no]");
+  assert.equal(await page.locator("tbody tr").count(), 1);
+  await click(".edit");
+  await page.selectOption("select", "yes");
+  await snap("edit");
+  await click("#reply .primary");
+  await page.getByText("RSVP updated.").waitFor();
+  assert.equal(await page.textContent("#total"), "11");
+  await click("[data-status=all]");
+  await page.fill("#query", "maya");
+  assert.equal(await page.locator("tbody tr").count(), 1);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    click(".actions a"),
+  ]);
+  assert.equal(download.suggestedFilename(), "eo-rsvps.csv");
+  const csv = await readFile(await download.path(), "utf8");
+  assert.match(csv, /maya@example.org/);
+  assert.match(csv, /ari@example.org/);
+  await click(".edit");
+  await click("#remove");
+  await click("#confirm");
+  await page.getByText("RSVP deleted.").waitFor();
+  assert.equal(await page.textContent("#total"), "7");
+  await click("#access");
+  await page.getByText("host@example.org").waitFor();
+  await click("#sharing [data-close]");
+  expired = true;
+  await click("#refresh");
+  await page.locator("#session").waitFor();
+  assert.equal(await page.locator("tbody tr").count(), 0);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Admin CRUD, totals, filters, CSV review and export, sharing and responsive layouts passed",
+  );
+} finally {
+  await browser.close();
+  close();
+}
