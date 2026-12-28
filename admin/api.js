@@ -1,13 +1,7 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { auth, currentHost } from "./auth.js";
 import { validateGuest } from "../guest.js";
 import { exportCsv, planImport, applyImport } from "./csv.js";
 
-// Public identifiers for the EO guest-list Access application. Its email
-// allowlist lives in Cloudflare, so the Worker needs no policy write token.
-const issuer = "https://example.cloudflareaccess.com";
-const audience =
-  "0000000000000000000000000000000000000000000000000000000000000000";
-const keys = createRemoteJWKSet(new URL(issuer + "/cdn-cgi/access/certs"));
 const headers = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
@@ -29,28 +23,13 @@ const match =
   "email=? AND name=? AND going=? AND adults=? AND kids=? AND phone IS ? AND updated_at=?";
 
 export async function serveAdmin(request, env) {
-  const token = request.headers.get("Cf-Access-Jwt-Assertion");
-  if (!token) return error("Sign in to manage RSVPs.", 401);
-  let email;
   try {
-    const { payload } = await jwtVerify(token, keys, {
-      issuer,
-      audience,
-      algorithms: ["RS256"],
-      requiredClaims: ["exp", "email"],
-    });
-    if (
-      payload.type !== "app" ||
-      typeof payload.email !== "string" ||
-      !payload.email
-    )
-      return error("Sign in with a host account.", 403);
-    email = payload.email;
-  } catch {
-    return error("Your session expired. Sign in again.", 401);
-  }
-  try {
-    return await manage(request, env.DB, email);
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/admin/api/auth/"))
+      return await auth(request, env, path.slice("/admin/api/auth/".length));
+    const host = await currentHost(request, env.DB);
+    if (!host) return error("Sign in to manage RSVPs.", 401);
+    return await manage(request, env.DB, host);
   } catch (e) {
     if (e.message?.includes("UNIQUE constraint failed: rsvps.email"))
       return error(
@@ -61,12 +40,12 @@ export async function serveAdmin(request, env) {
   }
 }
 
-async function manage(request, db, email) {
+async function manage(request, db, host) {
   const url = new URL(request.url);
   const action = url.pathname.slice("/admin/api/".length);
   const method = request.method;
   if (method === "GET") {
-    if (action === "guests") return json({ email, guests: await list(db) });
+    if (action === "guests") return json({ host, guests: await list(db) });
     if (action === "export.csv")
       return new Response(exportCsv(await list(db)), {
         headers: {

@@ -810,3 +810,105 @@ footer {
     background-image: url(/ticket-train-night.png);
   }
 }
+#logout {
+  background: none;
+  border: 0;
+  padding: 4px;
+  min-height: 36px;
+}
+#logout svg {
+  display: block;
+  margin: 0;
+}
+#gate {
+  max-width: 460px;
+  margin: clamp(24px, 9vh, 110px) auto 42px;
+  text-align: center;
+}
+#gate picture,
+#gate img {
+  display: block;
+  width: 100%;
+}
+#gate section {
+  padding: 25px clamp(20px, 5vw, 40px) 32px;
+  border-top: 3px dashed var(--edge);
+}
+#gate .stub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-weight: 1000;
+  color: var(--blue);
+}
+.stub span {
+  color: #e99a08;
+  font-size: 20px;
+}
+#gate h1 {
+  font-size: 46px;
+  margin: 6px 0;
+  text-shadow: none;
+}
+#gate p {
+  color: var(--muted);
+  text-wrap: pretty;
+}
+#gate button {
+  width: 100%;
+  margin: 21px 0 4px;
+  min-height: 50px;
+  font-size: 17px;
+}
+#gate summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 850;
+  margin: 24px auto 0;
+}
+#gate label {
+  display: block;
+  text-align: left;
+  font-weight: 850;
+  margin-top: 15px;
+}
+#gate input {
+  margin-top: 6px;
+}
+#gate details p,
+#feedback:not(:empty) {
+  margin-top: 15px;
+}
+#gate .link {
+  display: inline-block;
+  margin-top: 16px;
+}
+#keys > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+#keys button {
+  font-size: 14px;
+  min-height: 36px;
+  color: var(--red);
+}
+@media (max-width: 470px) {
+  nav {
+    gap: 8px;
+  }
+  nav strong {
+    font-size: 18px;
+  }
+  #gate h1 {
+    font-size: 40px;
+  }
+}

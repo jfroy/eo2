@@ -4,17 +4,27 @@ import { setup } from "./fixture.js";
 import { applyImport, planImport } from "./csv.js";
 
 test("Host authentication, edits and bulk imports", async (t) => {
-  const { handle, sign, close, DB } = await setup();
+  const { handle, session, mail, close, DB } = await setup();
   t.after(close);
   const origin = "https://eo2.lesroy.net";
-  const call = (path = "guests", method = "GET", body, token, site = origin) =>
+  const cookie = await session();
+  const call = (
+    path = "guests",
+    method = "GET",
+    body,
+    token = cookie,
+    site = origin,
+  ) =>
     handle(
       new Request(origin + "/admin/api/" + path, {
         method,
-        headers: { Origin: site, "Content-Type": "application/json" },
+        headers: {
+          Cookie: token || "",
+          Origin: site,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(body),
       }),
-      token,
     );
   const guests = async () => (await (await call()).json()).guests;
   const a = {
@@ -26,12 +36,7 @@ test("Host authentication, edits and bulk imports", async (t) => {
     phone: "+1 415 555 0142",
   };
   const b = { ...a, name: "=2+3", email: "b@example.org", going: "no" };
-  for (const token of [
-    null,
-    "invalid",
-    await sign("other-app"),
-    await sign(undefined, "-10s"),
-  ]) {
+  for (const token of [null, "invalid", await session(true, -10)]) {
     assert.equal(
       (await call("export.csv", "GET", undefined, token)).status,
       401,
@@ -53,6 +58,35 @@ test("Host authentication, edits and bulk imports", async (t) => {
     ).status,
     403,
   );
+  const auth = (action, body = {}, authCookie = null) =>
+    call("auth/" + action, "POST", body, authCookie);
+  assert.equal((await auth("invite")).status, 401);
+  assert.equal((await auth("invite", {}, await session(false))).status, 400);
+  assert.equal(
+    (await auth("setup", { email: "other@example.org" })).status,
+    200,
+  );
+  assert.equal(mail.length, 0);
+  for (let i = 0; i < 2; i++)
+    await auth("setup", { email: "parents@lesroy.net" });
+  assert.equal(mail.length, 1);
+  assert.deepEqual(mail[0].to, ["parents@lesroy.net"]);
+  const token = mail[0].text.split("#setup=")[1].split("\n")[0];
+  assert.equal((await auth("begin", { token })).status, 200);
+  DB.prepare("UPDATE host_links SET expires=0").run();
+  assert.equal((await auth("begin", { token })).status, 400);
+  const { challenge } = await (await auth("begin")).json();
+  assert.equal(
+    (await auth("finish", { challenge, credential: { id: "unknown" } })).status,
+    400,
+  );
+  assert.equal(
+    DB.prepare("SELECT count(*) AS n FROM host_challenges").first().n,
+    0,
+  );
+  const old = await session();
+  await auth("logout", {}, old);
+  assert.equal((await call("guests", "GET", undefined, old)).status, 401);
   assert.deepEqual(await guests(), []);
   assert.equal((await call("guests", "POST", { guest: a })).status, 201);
   assert.equal((await call("guests", "POST", { guest: b })).status, 201);

@@ -77,15 +77,63 @@
         <a href="/" target="_blank" rel="noopener"
           >Invitation <svg><use href="#external" /></svg
         ></a>
-        <button id="access">
+        <button id="access" hidden>
           <svg><use href="#people" /></svg>Host access
         </button>
-        <a href="/cdn-cgi/access/logout" aria-label="Sign out" title="Sign out"
-          ><svg><use href="#exit" /></svg
-        ></a>
+        <button hidden id="logout" aria-label="Sign out" title="Sign out">
+          <svg><use href="#exit" /></svg>
+        </button>
       </nav>
     </header>
-    <main>
+    <main id="gate" class="ticket" hidden>
+      <picture
+        ><source
+          media="(prefers-color-scheme: dark)"
+          srcset="/ticket-train-night.png" />
+        <img src="/ticket-train.png" alt=""
+      /></picture>
+      <section>
+        <div class="stub">Host ticket <span>★</span> No. 02</div>
+        <h1>Guest list</h1>
+        <div id="sign">
+          <p>Sign in to manage EO’s birthday RSVPs.</p>
+          <button class="primary" id="signin">
+            <svg><use href="#person" /></svg>Sign in with a passkey
+          </button>
+          <details>
+            <summary>Set up or replace a passkey</summary>
+            <form id="setup">
+              <p>
+                Parents can request a private setup link. Other hosts need an
+                invitation from a parent.
+              </p>
+              <label
+                >Parent email<input
+                  type="email"
+                  required
+                  autocomplete="email"
+                  maxlength="254"
+              /></label>
+              <button>Send setup link</button>
+            </form>
+          </details>
+        </div>
+        <form id="enroll" hidden>
+          <p>Give this passkey a name so you can recognize it later.</p>
+          <label
+            >Passkey name<input
+              required
+              maxlength="50"
+              placeholder="e.g. Dad’s iPhone"
+              autocomplete="off"
+          /></label>
+          <button class="primary">Create passkey</button>
+          <a class="link" href="/admin">Back to sign-in</a>
+        </form>
+        <p id="feedback" role="status"></p>
+      </section>
+    </main>
+    <main id="dashboard" hidden>
       <section class="ticket" aria-label="Attendance totals">
         <div class="banner">
           <div>
@@ -288,37 +336,26 @@
         ><button class="primary" disabled id="apply">Import</button>
       </footer>
     </dialog>
-    <dialog id="session" aria-labelledby="session-title">
-      <h2 id="session-title">Sign in again</h2>
-      <p>We couldn’t verify your session. Sign in to reopen the guest list.</p>
-      <a class="link" href="/admin">Return to sign-in</a>
-    </dialog>
     <dialog id="sharing" aria-labelledby="share-title">
       <h2 id="share-title">Host access</h2>
-      <p>Signed in as <strong id="identity"></strong></p>
-      <p>
-        Both parents can use <strong>parents@lesroy.net</strong> to receive a
-        one-time sign-in code. Share the guest list link with the other parent.
-      </p>
-      <button id="copy">Copy guest list link</button>
-      <h3>Invite another host</h3>
-      <p>
-        In
-        <a
-          class="link"
-          href="https://one.dash.cloudflare.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          >Cloudflare Zero Trust</a
-        >, open Access controls → Applications → The EO Express – Guest list.
-        Add their email to the Include list in
-        <strong>EO guest list hosts</strong>, then share the link. Hosts can
-        edit, export and delete all replies.
-      </p>
-      <a id="invite" class="link">Draft an invitation in your email app</a>
-      <div role="status"></div>
+      <p>Signed in with <strong id="identity"></strong></p>
+      <div id="parent" hidden>
+        <h3>Passkeys and pending links</h3>
+        <div id="keys"></div>
+        <h3>Invite a host</h3>
+        <p>
+          Anyone with this link can create one passkey to edit, delete and
+          export RSVPs. Share it privately. It expires in 24 hours.
+        </p>
+        <button id="invite">Create invitation link</button>
+        <div id="share" hidden>
+          <label>One-use link<input readonly id="url" /></label>
+          <button id="copy">Copy link</button>
+        </div>
+      </div>
+      <div class="error" role="alert"></div>
       <footer>
-        <a href="/cdn-cgi/access/logout">Sign out</a
+        <button id="signout">Sign out</button
         ><button class="primary" data-close>Done</button>
       </footer>
     </dialog>

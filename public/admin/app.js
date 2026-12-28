@@ -36,17 +36,10 @@ async function request(action, method = "GET", data) {
     result.status === 401 ||
     result.status === 403
   ) {
-    document.querySelector("dialog[open]")?.close();
-    guests = [];
-    render();
-    form.reset();
-    $("#description").textContent = "";
-    $("#identity").textContent = "";
-    $("#query").value = "";
-    editing = null;
-    resetImport();
-    $("#session").showModal();
-    throw Error("Sign in to view the guest list.");
+    if (!$("#dashboard").hidden) location.replace("/admin");
+    $("#dashboard").hidden = true;
+    $("#gate").hidden = false;
+    return null;
   }
   if (!result.headers.get("content-type")?.includes("application/json"))
     throw Error("Refresh the page to sign in again.");
@@ -125,8 +118,13 @@ function render() {
 
 async function load() {
   const result = await request("guests");
+  if (!result) return;
+  $("#gate").hidden = true;
+  $("#dashboard").hidden = $("#access").hidden = $("#logout").hidden = false;
+  $("#parent").hidden = !result.host.owner;
+  host = result.host;
   guests = result.guests;
-  $("#identity").textContent = result.email;
+  $("#identity").textContent = host.label;
   render();
 }
 
@@ -146,7 +144,10 @@ async function run(task) {
       e instanceof TypeError
         ? "Couldn’t reach the guest list. Refresh to check your changes."
         : e.message;
-    if (error && dialog.open) error.textContent = text;
+    if ($("#dashboard").hidden) {
+      $("#gate").hidden = false;
+      $("#feedback").textContent = text;
+    } else if (error && dialog.open) error.textContent = text;
     else {
       message(text, true);
       if (!guests.length) $("#empty h3").textContent = "Guest list unavailable";
@@ -315,31 +316,148 @@ apply.onclick = () => {
     );
 };
 csv.addEventListener("close", resetImport);
-$("#access").onclick = () => {
-  $("#sharing [role=status]").textContent = "";
-  $("#sharing").showModal();
-};
-$("#session").oncancel = (e) => e.preventDefault();
-$("#invite").href =
-  "mailto:?subject=" +
-  encodeURIComponent("The EO Express guest list") +
-  "&body=" +
-  encodeURIComponent(
-    "You can manage EO’s birthday RSVPs here. Use your approved email address to sign in.\n\n" +
-      location.origin +
-      "/admin",
-  );
-$("#copy").onclick = async () => {
-  const link = location.origin + "/admin";
-  const status = $("#sharing [role=status]");
+let host;
+const feedback = $("#feedback");
+const token = new URLSearchParams(location.hash.slice(1)).get("setup");
+window.addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#setup=")) location.reload();
+});
+if (location.hash) history.replaceState(null, "", location.pathname);
+const auth = (action, data = {}) => request("auth/" + action, "POST", data);
+async function passkey(label) {
+  feedback.textContent = "";
+  if (!window.PublicKeyCredential?.parseRequestOptionsFromJSON)
+    throw Error(
+      "Open this page in a recent version of Safari or Chrome to use passkeys.",
+    );
+  const options = await auth("begin", { token });
+  if (token) {
+    options.user.name = label;
+    options.user.displayName = label;
+  }
+  let key;
   try {
-    await navigator.clipboard.writeText(link);
-    status.textContent = "Link copied.";
+    key = token
+      ? await navigator.credentials.create({
+          publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options),
+        })
+      : await navigator.credentials.get({
+          publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
+        });
   } catch {
-    status.textContent = link;
+    throw Error(
+      "Passkey request canceled or unavailable. Try again in Safari or Chrome.",
+    );
+  }
+  await auth("finish", {
+    credential: key.toJSON(),
+    challenge: options.challenge,
+    label,
+    token,
+  });
+  // Start with a clean history entry and clear the setup token from memory.
+  location.replace("/admin");
+}
+$("#signin").onclick = () => run(() => passkey());
+$("#setup").onsubmit = (e) => {
+  e.preventDefault();
+  const email = $("#setup input").value;
+  run(async () => {
+    feedback.textContent = "";
+    await auth("setup", { email });
+    feedback.textContent =
+      "If the email matches, check the parents’ inbox for a link. It works once for 15 minutes. Allow a minute before requesting another.";
+  });
+};
+$("#enroll").onsubmit = (e) => {
+  e.preventDefault();
+  const label = $("#enroll input").value.trim();
+  if (label) run(() => passkey(label));
+};
+$("#logout").onclick = $("#signout").onclick = () =>
+  run(async () => {
+    await auth("logout");
+    location.replace("/admin");
+  });
+async function hosts() {
+  const data = await auth("list");
+  if (!data) return;
+  const list = $("#keys");
+  list.replaceChildren();
+  function item(title, ref) {
+    const row = document.createElement("div");
+    const text = document.createElement("span");
+    text.textContent = title;
+    row.append(text);
+    if (ref.handle === host.handle) text.append(" · In use");
+    else {
+      const button = document.createElement("button");
+      button.textContent = "Revoke";
+      button.onclick = () =>
+        run(async () => {
+          if (
+            !confirm(
+              "Revoke " +
+                title +
+                "? This also ends any sessions for this passkey.",
+            )
+          )
+            return;
+          await auth("revoke", ref);
+          clearLink();
+          await hosts();
+        });
+      row.append(button);
+    }
+    list.append(row);
+  }
+  for (const k of data.keys)
+    item(k.label + (k.owner ? " · Parent" : " · Host"), { handle: k.handle });
+  for (const l of data.links)
+    item(
+      (l.owner ? "Parent setup" : "Host invitation") +
+        " · Expires " +
+        formatDate.format(l.expires * 1000) +
+        " PT",
+      { link: l.digest },
+    );
+}
+function clearLink() {
+  $("#url").value = "";
+  $("#share").hidden = true;
+  $("#invite").hidden = false;
+}
+$("#sharing").onclose = () => {
+  clearLink();
+  $("#keys").replaceChildren();
+  $("#sharing .error").textContent = "";
+};
+$("#access").onclick = () => {
+  $("#sharing").showModal();
+  if (host.owner) run(hosts);
+};
+$("#invite").onclick = () =>
+  run(async () => {
+    const { url } = await auth("invite");
+    $("#url").value = url;
+    $("#share").hidden = false;
+    $("#invite").hidden = true;
+    $("#copy").textContent = "Copy link";
+    await hosts();
+  });
+$("#copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("#url").value);
+    $("#copy").textContent = "Copied!";
+  } catch {
+    $("#url").select();
   }
 };
 window.addEventListener("pageshow", (e) => {
   if (e.persisted) location.reload();
 });
-run(load);
+if (token) {
+  $("#gate").hidden = false;
+  $("#sign").hidden = true;
+  $("#enroll").hidden = false;
+} else run(load);

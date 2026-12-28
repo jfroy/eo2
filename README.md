@@ -17,15 +17,15 @@ Local D1 persists under .wrangler. Cloudflare Email Sending is simulated locally
 
 ## Host dashboard
 
-Open [the guest list](https://eo2.lesroy.net/admin) and enter `parents@lesroy.net`. Both parents receive the one-time code. Enter it in the browser that requested it. A session lasts 12 hours. Host edits and imports don't send confirmation emails.
+Open [the guest list](https://eo2.lesroy.net/admin) and choose **Set up or replace a passkey**. Enter `parents@lesroy.net` and open the private email link on the device where you want to save the passkey. Each parent requests a separate link. A link works once for 15 minutes. The same process lets you recover access. Once signed in, revoke any lost passkey under **Host access**. Creating another passkey leaves the others active.
 
-For a separate host login, add the person's email to the **EO guest list hosts** allow policy on **The EO Express – Guest list** in Cloudflare Zero Trust under Access applications. Then use **Host access** in the dashboard to share the link. Removing an email and revoking its active sessions there withdraws access. Treat everyone who receives mail at the shared address as a host.
+Parents can create a one-use host invitation under **Host access** and share it privately. Whoever redeems it within 24 hours can manage and export all RSVPs. Only parents can create or revoke invitations and passkeys. Revoking a key ends its sessions. Signing out ends the current 12-hour session. Dashboard edits and imports don't email guests.
 
-Keep `eo2.lesroy.net/admin` and all nested paths behind that Access application. The Worker also checks the signed Access token on every admin API call. If you replace the application, update the audience and issuer in `admin/api.js` and its local test fixture.
+Apply `migrations/0003_host_passkeys.sql` before deploying. Passkeys are scoped to `eo2.lesroy.net`. The dashboard uses WebAuthn and D1 directly with no Cloudflare Access app. Keep control of the shared mailbox and its forwarding destinations. D1 stores public keys and digests of private links and session cookies. Private keys stay with the users’ passkey providers.
 
 CSV imports accept up to 500 replies and 256 KB per file. Use the template or an export with columns `name,email,going,adults,kids` and optional `phone,updated_at`. Use yes or no for going. Email matches an existing reply, a blank phone clears it, omitting the phone column keeps it, and updated_at is ignored. Check the preview before applying. Rows absent from the CSV remain untouched. Exports include all replies and private contact information.
 
-Run `node check-admin.mjs` to test mobile and desktop in Chromium with fictional guests, a temporary signing key and an in-memory database. Local Wrangler serves the dashboard shell but the API requires a valid Access token.
+Run `node check-admin.mjs` to test mobile and desktop in Chromium with virtual authenticators, simulated email delivery, fictional guests and an in-memory database. Playwright intercepts the production origin locally for this test. Local Wrangler serves the dashboard shell, but the sign-in API accepts only the production origin.
 
 ## Guest list
 

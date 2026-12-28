@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setup } from "./admin/fixture.js";
-const origin = "https://invitation.test";
+const origin = "https://eo2.lesroy.net";
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
 });
-const { handle, close } = await setup();
-let expired = false;
+const { handle, close, mail, DB } = await setup();
+let finish;
 try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 960 },
@@ -21,13 +21,13 @@ try {
       url = new URL(req.url());
     if (url.origin !== origin) return route.abort();
     if (url.pathname.startsWith("/admin/api/")) {
+      if (url.pathname.endsWith("/finish")) finish = req.postData();
       const response = await handle(
         new Request(req.url(), {
           method: req.method(),
-          headers: req.headers(),
+          headers: await req.allHeaders(),
           body: req.postData(),
         }),
-        expired ? null : undefined,
       );
       return route.fulfill({
         status: response.status,
@@ -49,7 +49,87 @@ try {
       });
   };
   const click = (s) => page.locator(s).click();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const authenticator = async () =>
+    cdp.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+  const first = await authenticator();
   await page.goto(origin + "/admin");
+  await page.locator("#signin:enabled").waitFor();
+  await snap("login");
+  await click("#sign summary");
+  await page.fill("#setup input", "parents@lesroy.net");
+  await click("#setup button");
+  await page.getByText(/check the parents/).waitFor();
+  const link = mail[0].text.split("\n")[2];
+  const enroll = async (url, label) => {
+    await page.goto(url);
+    await page.fill("#enroll input", label);
+    await click("#enroll button");
+    await page.getByText("No replies yet").waitFor();
+  };
+  await enroll(link, "Parent test");
+  const cookie = (await page.context().cookies()).find(
+    (c) => c.name === "__Host-eo",
+  );
+  assert.ok(cookie.httpOnly && cookie.secure && cookie.sameSite === "Strict");
+  const replay = async () =>
+    handle(
+      new Request(origin + "/admin/api/auth/finish", {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: finish,
+      }),
+    );
+  assert.equal((await replay()).status, 400);
+  assert.equal(DB.prepare("SELECT COUNT(*) n FROM host_links").first().n, 0);
+  await click("#logout");
+  await page.locator("#signin:enabled").waitFor();
+  await click("#signin");
+  await page.getByText("No replies yet").waitFor();
+  assert.equal((await replay()).status, 400);
+  await click("#access");
+  await click("#invite");
+  await page.locator("#url").waitFor();
+  const invitation = await page.inputValue("#url");
+  assert.match(invitation, /#setup=./);
+  await click("#sharing [data-close]");
+  await click("#logout");
+  await page.locator("#signin:enabled").waitFor();
+  const saved = await cdp.send("WebAuthn.getCredentials", first);
+  await cdp.send("WebAuthn.removeVirtualAuthenticator", first);
+  const second = await authenticator();
+  await enroll(invitation, "Helper");
+  await click("#access");
+  assert.ok(await page.isHidden("#parent"));
+  await click("#signout");
+  await page.locator("#signin:enabled").waitFor();
+  await cdp.send("WebAuthn.removeVirtualAuthenticator", second);
+  const restored = await authenticator();
+  await cdp.send("WebAuthn.addCredential", {
+    ...restored,
+    credential: saved.credentials[0],
+  });
+  await click("#signin");
+  await page.getByText("No replies yet").waitFor();
+  await click("#access");
+  page.once("dialog", (d) => d.accept());
+  await click("#keys button");
+  await page.locator("#keys button").waitFor({ state: "detached" });
+  await click("#sharing [data-close]");
+  assert.equal(DB.prepare("SELECT COUNT(*) n FROM host_keys").first().n, 1);
+  console.log(
+    "Passkey registration, replay prevention, sign-in, logout, invitations and revocation passed",
+  );
   await page.getByText("No replies yet").waitFor();
   await snap("empty");
   await click("#add");
@@ -123,11 +203,11 @@ try {
   await page.getByText("RSVP deleted.").waitFor();
   assert.equal(await page.textContent("#total"), "7");
   await click("#access");
-  await page.getByText("host@example.org").waitFor();
+  await page.locator("#identity").waitFor();
   await click("#sharing [data-close]");
-  expired = true;
+  DB.prepare("UPDATE host_sessions SET expires=0").run();
   await click("#refresh");
-  await page.locator("#session").waitFor();
+  await page.locator("#signin:enabled").waitFor();
   assert.equal(await page.locator("tbody tr").count(), 0);
   assert.deepEqual(errors, []);
   console.log(

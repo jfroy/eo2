@@ -1,54 +1,44 @@
-// Local test harness only. Use an ephemeral signer and an in-memory copy of
-// the D1 schema. Nothing in the deployed Worker imports this module.
+// Only used in local tests. No Worker binding or mail leaves this process.
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
-import { generateKeyPair, exportJWK, SignJWT } from "jose";
-import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { digest } from "./auth.js";
 import worker from "../worker.js";
 
-const issuer = "https://example.cloudflareaccess.com";
-const audience =
-  "0000000000000000000000000000000000000000000000000000000000000000";
 export async function setup() {
-  const { privateKey, publicKey } = await generateKeyPair("RS256");
-  const key = await exportJWK(publicKey);
-  const sign = (aud = audience, exp = "15m") =>
-    new SignJWT({ type: "app", email: "host@example.org" })
-      .setProtectedHeader({ alg: "RS256", kid: "local" })
-      .setIssuer(issuer)
-      .setAudience(aud)
-      .setIssuedAt()
-      .setExpirationTime(exp)
-      .sign(privateKey);
-  const token = await sign();
-  const fetchOriginal = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    assert.equal(String(url), issuer + "/cdn-cgi/access/certs");
-    return Response.json({ keys: [{ ...key, kid: "local", alg: "RS256" }] });
-  };
   const db = new DatabaseSync(":memory:");
-  for (const file of ["0001_rsvps", "0002_rsvp_phone"])
-    db.exec(readFileSync("migrations/" + file + ".sql", "utf8"));
+  for (const file of readdirSync("migrations").sort())
+    db.exec(readFileSync("migrations/" + file, "utf8"));
   const DB = {
     prepare(sql) {
       const query = db.prepare(sql);
-      return {
-        all: () => ({ results: query.all() }),
-        bind: (...args) => ({ run: () => ({ meta: query.run(...args) }) }),
-      };
+      const statement = (...args) => ({
+        bind: statement,
+        first: () => query.get(...args),
+        all: () => ({ results: query.all(...args) }),
+        run: () => ({ meta: query.run(...args) }),
+      });
+      return statement();
     },
+    batch: (statements) => statements.map((s) => s.run()),
   };
-  const handle = (request, auth = token) => {
-    if (auth) request.headers.set("Cf-Access-Jwt-Assertion", auth);
-    return worker.fetch(request, { DB });
+  const mail = [];
+  const handle = (request) =>
+    worker.fetch(request, {
+      DB,
+      LIMIT: { limit: () => ({ success: true }) },
+      EMAIL: { send: (message) => mail.push(message) },
+    });
+  const session = async (owner = true, ttl = 600) => {
+    const secret = await digest(crypto.randomUUID());
+    db.prepare(
+      "INSERT INTO host_keys VALUES(?,?,?, ?,X'00',0,unixepoch())",
+    ).run(secret, secret, "Sample key", Number(owner));
+    db.prepare("INSERT INTO host_sessions VALUES(?,?,unixepoch()+?)").run(
+      await digest(secret),
+      secret,
+      ttl,
+    );
+    return "__Host-eo=" + secret;
   };
-  return {
-    handle,
-    sign,
-    DB,
-    close() {
-      db.close();
-      globalThis.fetch = fetchOriginal;
-    },
-  };
+  return { handle, session, mail, DB, close: () => db.close() };
 }
