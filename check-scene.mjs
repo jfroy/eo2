@@ -16,9 +16,11 @@ try {
   await page.clock.setFixedTime(new Date("2027-06-21T20:00Z"));
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(site);
-  const button = page.locator(".playground button");
+  const button = page.locator(".appearance .playback");
   await button.waitFor();
   assert.equal(await button.getAttribute("aria-label"), "Play animation");
+  assert.ok(await button.locator(".play-icon").isVisible());
+  assert.ok(await button.locator(".pause-icon").isHidden());
   // Exercise height-only changes too, like showing the Dock or browser toolbar.
   for (const [width, height = 900] of [
     [1440],
@@ -31,6 +33,7 @@ try {
     [1024, 600],
     [900, 500],
     [768],
+    [861],
     [740],
     [660],
     [430],
@@ -70,9 +73,19 @@ try {
         })
       );
     });
+    const switcher = await page.locator(".appearance").boundingBox();
+    const pause = await button.boundingBox();
+    const dark = await page.locator('[value="dark"] + span').boundingBox();
+    assert.ok(
+      switcher.x >= 0 &&
+        switcher.x + switcher.width <= width &&
+        pause.x >= dark.x + dark.width &&
+        pause.x + pause.width <= switcher.x + switcher.width &&
+        Math.abs(pause.y + pause.height / 2 - dark.y - dark.height / 2) < 1,
+      "Playback should fit in the same row after Dark",
+    );
     if (width > 740) {
       const scene = await page.locator("canvas").boundingBox();
-      const pause = await button.boundingBox();
       assert.ok(
         scene.y + scene.height <= height && pause.y + pause.height <= height,
         "The whole railway and pause button should fit without scrolling",
@@ -81,7 +94,6 @@ try {
         Math.abs(scene.height - (scene.width * 14.1) / 35.6) < 1,
         "Keep the railway in proportion",
       );
-      const switcher = await page.locator(".appearance").boundingBox();
       assert.ok(
         switcher.y >= 0 &&
           switcher.y + switcher.height <= Math.min(600, height),
@@ -176,6 +188,9 @@ try {
   );
   await button.click();
   assert.equal(await button.getAttribute("aria-label"), "Pause animation");
+  assert.ok(await button.locator(".pause-icon").isVisible());
+  assert.ok(await button.locator(".play-icon").isHidden());
+  await verify("auto", false, 1);
   await page.waitForTimeout(500);
   await button.click();
   // CSS animations commit a pending pause on the next rendering tick.
@@ -288,7 +303,10 @@ try {
       .evaluate((c) => getComputedStyle(c).backgroundImage),
     /railway-night-small\.webp/,
   );
-  assert.equal(await fallback.locator(".playground button").isVisible(), false);
+  assert.equal(
+    await fallback.locator(".appearance .playback").isVisible(),
+    false,
+  );
   console.log("Animation, pause, RSVP link and still fallback passed");
 } finally {
   await browser.close();

@@ -29,7 +29,7 @@ try {
   });
   await page.clock.setFixedTime(new Date("2027-03-20T20:00:00Z"));
   const toggle = page.locator(".ray-mode");
-  const animation = page.locator(".playground button");
+  const animation = page.locator(".appearance .playback");
   const frame = async () =>
     page.screenshot({ clip: await page.locator("canvas").boundingBox() });
   await page.goto(origin + "/?render=ray");

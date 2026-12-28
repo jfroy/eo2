@@ -28,7 +28,7 @@ try {
   const field = (key) =>
     panel.locator('[data-key="' + key + '"]').textContent();
   const toggle = page.locator(".ray-mode");
-  const play = page.locator(".playground button");
+  const play = page.locator(".appearance .playback");
   await page.goto(origin);
   await play.waitFor();
   assert.equal(await panel.count(), 0);

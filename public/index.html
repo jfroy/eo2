@@ -135,10 +135,9 @@
           role="img"
           aria-label="A blue steam engine pulls presents and a red caboose around Theodore Station. Its clock shows San Francisco time. A yellow school bus passes a hillside playground and houses behind the tracks, swinging out its stop sign, flashing its lights and folding its passenger door inward at the Muni-style Roy bus stop. Two toy fire trucks take turns driving out of the Apollo firehouse and back in."
         ></canvas>
-        <button type="button" aria-label="Pause animation"></button>
       </div>
     </header>
-    <fieldset class="appearance" aria-label="Appearance">
+    <fieldset class="appearance" aria-label="Appearance and animation">
       <label title="Follow system appearance and San Francisco daylight">
         <input type="radio" name="appearance" value="auto" checked />
         <span
@@ -167,6 +166,12 @@
           >Dark</span
         >
       </label>
+      <button class="playback" type="button" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path class="play-icon" d="M5 3v14l12-7Z" fill="currentColor" />
+          <path class="pause-icon" d="M6 4v12m8-12v12" stroke-width="4" />
+        </svg>
+      </button>
     </fieldset>
     <section class="details">
       <div>

@@ -9,7 +9,7 @@ import { setupPreview } from "./rays/preview.js";
 
 const holder = document.querySelector(".playground");
 const canvas = holder.querySelector("canvas");
-const button = holder.querySelector("button");
+const button = document.querySelector(".playback");
 const compact = matchMedia("(max-width: 660px)");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const renderer = new T.WebGLRenderer({
@@ -244,10 +244,9 @@ function sync() {
   if (rays && paused && inView && !lost && !document.hidden) draw();
   last = 0;
   if (state === "Running") frame = requestAnimationFrame(tick);
-  button.setAttribute(
-    "aria-label",
-    paused ? "Play animation" : "Pause animation",
-  );
+  button.title = paused ? "Play animation" : "Pause animation";
+  button.setAttribute("aria-label", button.title);
+  button.hidden = lost;
   document.querySelector("header").classList.toggle("paused", paused);
 }
 async function init() {
