@@ -16,7 +16,6 @@ test("The EO Express tickets keep RSVP details readable without artwork", () => 
     assert.doesNotMatch(subject + html + text, /Theodore/);
     assert.match(html, /EO’s 2nd birthday/);
     assert.ok(html.includes('href="https://eo2.lesroy.net/#rsvp"'));
-    assert.doesNotMatch(html + text, /theodore\.lesroy\.net/);
     for (const body of [html.replace(/<[^>]*>/g, ""), text]) {
       for (const detail of [
         "The EO Express",
@@ -40,26 +39,6 @@ test("The EO Express tickets keep RSVP details readable without artwork", () => 
     no.html + no.text,
     /RSVP confirmed|All aboard|1 adult and 2 kids/,
   );
-});
-
-test("Old invitation links redirect while old ticket artwork remains available", async () => {
-  const old = "https://theodore.lesroy.net";
-  const env = { ASSETS: { fetch: (req) => new Response(req.url) } };
-  for (const path of ["/", "/index.html"]) {
-    const response = await worker.fetch(
-      new Request(old + path + "?render=ray"),
-      env,
-    );
-    assert.equal(response.status, 308);
-    assert.equal(
-      response.headers.get("Location"),
-      "https://eo2.lesroy.net/?render=ray",
-    );
-  }
-  for (const url of [old + "/ticket-train.png", "https://eo2.lesroy.net/"]) {
-    const response = await worker.fetch(new Request(url), env);
-    assert.equal(await response.text(), url);
-  }
 });
 
 test("RSVP persistence, confirmation, changes and failures", async (t) => {

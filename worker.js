@@ -243,17 +243,9 @@ const reply = (message, status = 200) => Response.json({ message }, { status });
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    // Keep old ticket images and open forms working. A fragment-free Location
-    // lets browsers carry the private #rsvp=... fragment to the new site.
-    if (
-      url.hostname === "theodore.lesroy.net" &&
-      (url.pathname === "/" || url.pathname === "/index.html") &&
-      (request.method === "GET" || request.method === "HEAD")
-    )
-      return Response.redirect(invitation + "/" + url.search, 308);
     const prefill = url.pathname === "/api/rsvp/prefill";
     if (!prefill && url.pathname !== "/api/rsvp")
-      return env.ASSETS.fetch(request);
+      return new Response("Not found", { status: 404 });
     if (request.method !== "POST") return reply("POST required", 405);
     if (
       request.headers.get("Origin") !== url.origin ||

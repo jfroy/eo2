@@ -13,7 +13,7 @@ Local D1 persists under .wrangler. Cloudflare Email Sending is simulated locally
 3. Run `npx wrangler d1 migrations apply DB --remote`.
 4. Cloudflare Email Sending is configured for parents@lesroy.net. Keep the sender binding in sync with worker.js.
 5. Production uses the Worker secret `RSVP_LINK_KEY` for email links. Preserve it on redeploy. For a new environment only, generate a new 32-byte key with `openssl rand -base64 32 | npx wrangler secret put RSVP_LINK_KEY`. For local email links use a separate base64-encoded 32-byte key in `.dev.vars`. Without a key the email uses the ordinary form link.
-6. Run `npx wrangler deploy` for eo2.lesroy.net. Keep theodore.lesroy.net attached for earlier invitations and ticket artwork. Test a yes and a decline with your own address and check the inbox before sharing.
+6. Run `npx wrangler deploy` for eo2.lesroy.net. Test a yes and a decline with your own address and check the inbox before sharing.
 
 ## Guest list
 
