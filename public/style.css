@@ -819,26 +819,31 @@ header:not(.paused) + .appearance .play-icon {
   opacity: var(--night);
   background: url("/stars.svg") center top/530px auto repeat;
 }
-.stars:after {
-  content: "";
+.moon {
   position: absolute;
   left: 21%;
-  transform: translateY(calc((1 - var(--night)) * 95%));
+  opacity: var(--night);
+  transform: translate3d(0, calc((1 - var(--night)) * 95%), 0);
   top: 18%;
   width: clamp(32px, 4.5cqw, 94px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 65% 28%, transparent 48%, #fff6c4 49%);
-  filter: drop-shadow(0 0 10px #ffdf7f91);
+  pointer-events: none;
+}
+/* The outer thirds hold the baked glow, independent of the twinkling stars. */
+.moon::before {
+  content: "";
+  position: absolute;
+  inset: -100%;
+  background: url("/moon.webp") center / contain no-repeat;
 }
 @media (min-width: 1600px), (min-width: 741px) and (min-aspect-ratio: 3/2) {
-  .stars:after {
+  .moon {
     left: 16%;
     top: min(18%, 240px);
   }
 }
 @media (max-width: 740px) {
-  .stars:after {
+  .moon {
     left: 12%;
     top: 21%;
   }

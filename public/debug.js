@@ -40,6 +40,7 @@ export function createPanel() {
     <dl>
       <dt>Frame interval</dt><dd data-key="time"></dd>
       <dt>Canvas</dt><dd data-key="size"></dd>
+      <dt>Render scale</dt><dd data-key="scale"></dd>
       <dt>Selection</dt><dd data-key="selection"></dd>
       <dt>Ray buffer</dt><dd data-key="rays"></dd>
       <dt>Draw calls</dt><dd data-key="calls"></dd>
@@ -73,6 +74,7 @@ export function createPanel() {
     active = !!rays?.active;
     cells.mode.textContent = active ? "WebGL 2 · Hybrid" : "WebGL 2 · Raster";
     cells.size.textContent = width + " × " + height;
+    cells.scale.textContent = renderer.domElement.dataset.scale;
     cells.selection.textContent = rays.selection;
     cells.rays.textContent = rays.status;
     cells.calls.textContent = calls.toLocaleString();
@@ -84,6 +86,7 @@ export function createPanel() {
     cells.mode.textContent = reason;
     for (const key of [
       "size",
+      "scale",
       "selection",
       "rays",
       "time",

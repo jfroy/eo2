@@ -15,10 +15,30 @@ export const navy = 0x152c47,
   maple = 0xffcb82,
   white = 0xfffdf1,
   steel = 0xadbfca;
+
+// Our point lights all use inverse-square falloff. Use the squared distance
+// directly instead of evaluating a variable exponent for every lamp.
+const lights = T.ShaderChunk.lights_pars_begin.replace(
+  "light.color *= getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay );",
+  `float d2 = dot(lVector,lVector);
+  light.color *= pow2(saturate(1.0 - pow2(d2 / pow2(pointLight.distance)))) / max(d2, 0.01);`,
+);
+// At night the shadow map is frozen and has zero weight. Avoid sampling
+// all 17 texels of the daytime PCF filter for each fragment.
+const shadows = T.ShaderChunk.shadowmap_pars_fragment.replace(
+  "float shadow = 1.0;",
+  "if (shadowIntensity == 0.0) return 1.0; float shadow = 1.0;",
+);
+
 // Merged toys carry vertex colors. Separate pieces (windows, lamps, etc.)
 // multiply their uniform color by white instead, using the same GPU program.
 // Opaque paint always has alpha 1. Only the shelter glass needs blending.
 class ToyPaint extends T.MeshPhongMaterial {
+  onBeforeCompile(shader) {
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <lights_pars_begin>", lights)
+      .replace("#include <shadowmap_pars_fragment>", shadows);
+  }
   constructor(options) {
     super({ vertexColors: true, blending: T.NoBlending, ...options });
     this.defaultAttributeValues = { color: [1, 1, 1], metalness: [0] };

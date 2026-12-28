@@ -150,7 +150,9 @@ export function createTracer(renderer, scene, camera, sun, sky) {
   function finish(paint) {
     // One lighting program for the entire town. Default metalness is zero,
     // while the track and road opt out of glossy reflections per material.
+    const shade = paint.onBeforeCompile;
     paint.onBeforeCompile = (shader) => {
+      shade(shader);
       Object.assign(shader.uniforms, composite);
       shader.uniforms.matte = { value: !!paint.userData.matte };
       shader.vertexShader =

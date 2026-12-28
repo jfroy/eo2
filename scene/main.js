@@ -5,9 +5,13 @@ import { rail, road, timetable, stationClock, schoolRoute } from "./motion.js";
 import { trainCar, truck, schoolBus } from "./vehicles.js";
 import { group, white } from "./model.js";
 import { setupRays } from "./rays/controller.js";
+import { rasterQuality } from "./rays/quality.js";
 
 performance.mark("eo-module");
-const benchmark = new URLSearchParams(location.search).get("bench") === "1";
+const options = new URLSearchParams(location.search);
+const benchmark = options.get("bench") === "1";
+const comparisonInterval = options.get("fps") === "30" ? 1000 / 30 : 0;
+const raster = rasterQuality();
 const holder = document.querySelector(".playground");
 const canvas = holder.querySelector("canvas");
 const button = document.querySelector(".playback");
@@ -146,18 +150,26 @@ function layout() {
   rays.layout();
   if (!first) resize(true);
 }
-let lastWidth, lastHeight, lastRatio;
+let lastWidth, lastHeight, fullRatio;
+function bufferRatio() {
+  return paused || !rays.raster ? fullRatio : raster.ratio(fullRatio);
+}
+function updateBuffer() {
+  const ratio = bufferRatio();
+  renderer.setDrawingBufferSize(lastWidth, lastHeight, ratio);
+  canvas.dataset.scale = Math.round((100 * ratio) / fullRatio) + "%";
+}
 function resize(force = false) {
   const { clientWidth: w, clientHeight: h } = canvas;
   const ratio = Math.min(2, devicePixelRatio, 2220 / w);
-  if (!force && w === lastWidth && h === lastHeight && ratio === lastRatio)
+  if (!force && w === lastWidth && h === lastHeight && ratio === fullRatio)
     return;
   lastWidth = w;
   lastHeight = h;
-  lastRatio = ratio;
+  fullRatio = ratio;
   rays.resetTiming();
-  renderer.setPixelRatio(ratio);
-  renderer.setSize(w, h, false);
+  raster.reset();
+  updateBuffer();
   draw();
 }
 
@@ -284,11 +296,23 @@ let lost = false,
   inView = true,
   elapsed = 0,
   last = 0,
+  next = 0,
   frame = 0;
 function tick(now) {
-  if (!starting && (!last || now - last > 14)) {
-    if (last) rays.adapt(now - last);
-    if (last) elapsed += Math.min(0.085, (now - last) / 1000);
+  if (!starting && (!last || (now - last > 14 && now >= next - 1))) {
+    // Keep the optional 30 FPS test on a clock, so a late callback doesn't
+    // shift every subsequent deadline. Drop missed frames after a stall.
+    if (comparisonInterval) {
+      if (!last || now - next >= comparisonInterval) next = now;
+      next += comparisonInterval;
+    }
+    if (last) {
+      const ms = now - last;
+      if (rays.active) rays.adapt(ms);
+      else if (rays.raster && renderer.getPixelRatio() > 1 && raster.sample(ms))
+        updateBuffer();
+      elapsed += Math.min(0.085, ms / 1000);
+    }
     last = now;
     draw(now);
   }
@@ -303,10 +327,14 @@ function playback() {
 function sync(initial = false) {
   cancelAnimationFrame(frame);
   const state = playback();
-  debug?.state(state);
   rays.resetTiming();
-  if (!initial && rays.active && paused && inView && !lost && !document.hidden)
-    draw();
+  raster.reset();
+  if (!initial && (state === "Paused" || state === "Running")) {
+    const changed = renderer.getPixelRatio() !== bufferRatio();
+    if (changed) updateBuffer();
+    if (changed || (rays.active && paused)) draw();
+  }
+  debug?.state(state);
   last = 0;
   if (state === "Running") frame = requestAnimationFrame(tick);
   button.title =

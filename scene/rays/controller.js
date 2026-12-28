@@ -61,6 +61,11 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
     get active() {
       return enabled && !!tracer;
     },
+    get raster() {
+      // Exclude transient raster frames while the hybrid shaders link,
+      // and the manual A/B switch which compares at equal resolution.
+      return !!reason;
+    },
     get selection() {
       return reason ?? (automatic ? "Auto · adaptive" : "Manual · ray");
     },

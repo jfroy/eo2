@@ -95,9 +95,18 @@ try {
       return get.call(this, key);
     };
     const raf = window.requestAnimationFrame.bind(window);
-    let time = 0;
+    let time = 0,
+      previous;
     window.requestAnimationFrame = (callback) =>
-      raf(() => callback((time += 250)));
+      raf((now) => {
+        if (previous !== now) time += window.interval ?? 250;
+        previous = now;
+        callback(time);
+      });
+    if (location.hash === "#retina") {
+      Object.defineProperty(window, "devicePixelRatio", { value: 2 });
+      localStorage.setItem("eo-appearance", "dark");
+    }
   });
   await page.goto(origin + "/?debug=1#software");
   await play.waitFor();
@@ -123,6 +132,42 @@ try {
   assert.ok(Number(await field("calls")) > 0);
   console.log("Auto hybrid, software exclusion and live fallback passed");
   await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto(origin + "/?debug=1#retina");
+  await page.reload();
+  await page.waitForFunction(() =>
+    document.querySelector('[data-key="mode"]')?.textContent.includes("Hybrid"),
+  );
+  assert.equal(await field("scale"), "100%");
+  await play.click();
+  await page.waitForFunction(() =>
+    document
+      .querySelector('[data-key="selection"]')
+      .textContent.includes("FPS at minimum"),
+  );
+  await page.evaluate(() => {
+    window.interval = 1000 / 19;
+  });
+  await page.waitForFunction(
+    () => document.querySelector("canvas").dataset.scale === "80%",
+  );
+  await page.evaluate(() => {
+    window.interval = 1000 / 60;
+  });
+  await page.waitForFunction(
+    () =>
+      parseFloat(document.querySelector('[data-key="fps"]').textContent) > 55,
+  );
+  assert.equal(await field("scale"), "80%");
+  assert.equal(await field("rays"), "Off");
+  assert.match(await field("size"), /^628 × /);
+  await play.click();
+  assert.equal(await field("scale"), "100%");
+  await play.click();
+  assert.equal(await field("scale"), "80%");
+  await play.click();
+  console.log(
+    "Retina raster scaling after hybrid fallback and pause/resume passed",
+  );
   // Software WebGL usually lacks the parallel extension. Make every program
   // report pending once to exercise the asynchronous startup on this path.
   await page.addInitScript(() => {

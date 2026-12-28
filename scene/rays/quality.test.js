@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rayQuality, rendererChoice } from "./quality.js";
+import { rasterQuality, rayQuality, rendererChoice } from "./quality.js";
 
 test("hardware and private GPU names get a trial, software and overrides skip it", () => {
   const gl = (name) => ({ getExtension: () => null, getParameter: () => name });
@@ -61,4 +61,26 @@ test("fall back only after sustained low FPS at minimum resolution", () => {
   const forced = rayQuality(false);
   assert.equal(play(forced, 100, 250), undefined);
   assert.equal(forced.width, 320);
+});
+
+test("a 19 FPS raster scene sheds pixels and keeps the limit on resume", () => {
+  const q = rasterQuality();
+  function run(frames, ms) {
+    let changes = 0;
+    for (let i = 0; i < frames; i++) if (q.sample(ms)) changes++;
+    return changes;
+  }
+  // Startup, stable 30 FPS, one lost frame, and a short dip.
+  assert.equal(run(3, 400) + run(90, 1000 / 30) + run(1, 800), 0);
+  assert.equal(run(11, 53), 0);
+  q.reset();
+  assert.equal(run(23, 1000 / 19), 1);
+  assert.equal(q.ratio(2), 1.6);
+  q.reset();
+  assert.equal(run(400, 1000 / 60), 0);
+  assert.equal(q.ratio(2), 1.6);
+  assert.equal(run(100, 1000 / 19), 2);
+  assert.equal(q.ratio(2), 1.1);
+  assert.equal(q.ratio(1.5), 1);
+  assert.equal(q.ratio(0.9), 0.9);
 });

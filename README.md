@@ -82,7 +82,7 @@ Run `node check-ticket.mjs` to render sample replies in Chromium without sending
 
 Edit the Three.js source in `scene/`. Run `npm run build` to update the self-contained browser module `public/toys.js` before deploying. Starting `npm run dev` also builds the scene. The phone layout switches at 660 CSS pixels. The canvas loads a day or night still WebP by default and keeps it when WebGL 2 is unavailable. Reduced-motion starts with the toys paused. The pause control also stops the confetti, clouds, flags, stars, bridge beacons, fog, tower lights, ripples and sailboat.
 
-The clouds use four rounded 3D shapes rendered in three lighting conditions. CSS blends the rows of `public/clouds.webp` as the sky changes. After editing the shapes or palettes, run `node scene/clouds.mjs` with ImageMagick 7 installed to regenerate the artwork.
+The clouds use four rounded 3D shapes rendered in three lighting conditions. CSS blends the rows of `public/clouds.webp` as the sky changes. After editing the shapes or palettes, run `node scene/clouds.mjs` with ImageMagick 7 installed to regenerate the artwork. The moon and its glow share a single transparent image on a separate layer from the stars. Rebuild it with `node scene/moon.mjs`.
 
 Auto follows the system color scheme for page colors. The sky, shadows and lamps follow the sun at Balboa Park, calculated in `public/solar.js` and updated every minute. Light and Dark lock the lighting to solar noon and midnight. Switching modes runs a short solar time lapse unless the scene is paused or reduced motion is enabled. The station clock always uses San Francisco time. The browser saves the selection under `eo-appearance`.
 
@@ -98,7 +98,9 @@ Automatic mode submits a raster frame first. A WebGL fence polled once per anima
 
 The invitation tries hybrid rendering on WebGL 2 and skips known software GPUs. A generic or hidden GPU name still gets a trial. The site uses visible animation frames to decide whether to keep ray tracing. It reevaluates on each load and stores no device profile.
 
-The ray buffer starts at 480 pixels wide and can grow to 720 or 896 after two fast samples above 45 FPS. Below 28 FPS it steps down, as low as 320 pixels. Two consecutive slow samples at minimum resolution switch the page to raster for the rest of the visit. Each sample covers at least half a second and six frames, ignoring the longest interval. Three consecutive frame intervals of 125 ms or more speed up the fallback. Pauses, resizes, and returning to the page restart timing. Paused hybrid frames use up to 1080 pixels. The primary scene resolution stays the same.
+The ray buffer starts at 480 pixels wide and can grow to 720 or 896 after two fast samples above 45 FPS. Below 28 FPS it steps down, as low as 320 pixels. Two consecutive slow samples at minimum resolution switch the page to raster for the rest of the visit. Each sample covers at least half a second and six frames, ignoring the longest interval. Three consecutive frame intervals of 125 ms or more speed up the fallback. Pauses, resizes, and returning to the page restart timing. Paused hybrid frames use up to 1080 pixels. The hybrid renderer keeps the primary scene at full resolution.
+
+Raster keeps measuring frame intervals after a fallback. On a high-DPI screen, two consecutive samples below 28 FPS reduce each canvas dimension to 80%, then 65%, then 55% of the initial target, with a floor of one device pixel per CSS pixel. The typography, sky and controls keep their original resolution. Pausing shows the full-resolution scene. Resuming or returning from another app retains the lighter animation settings until reload.
 
 Use [ray tracing](https://eo2.lesroy.net/?render=ray) to keep hybrid rendering even at low frame rates, or [raster](https://eo2.lesroy.net/?render=raster) to skip tracing. Only `?render=ray` shows the comparison button. Pause and toggle it to compare the same frame.
 
@@ -113,6 +115,8 @@ Run `npm run build`, `npm test` and `node check-rays.mjs`. The last command uses
 Open [automatic selection](https://eo2.lesroy.net/?debug=1), [ray tracing](https://eo2.lesroy.net/?render=ray&debug=1) or [raster](https://eo2.lesroy.net/?render=raster&debug=1) with diagnostics. Expand the panel and check **Selection** to see the mode or fallback reason. Remove `debug=1` to turn the overlay off. This flag only applies to the URL, and the page keeps the diagnostic data in memory.
 
 The top-left readout counts scene animation frames over intervals of at least half a second. Expand it to see the mean frame interval, canvas and ray buffer dimensions in pixels, draw calls and triangles across all render passes, and the GPU description exposed by the browser. The interval includes scheduling time and is not an isolated GPU timing. Hybrid means ray tracing is active. Raster means the standard renderer is active. When paused or offscreen, the readout reports that state and resets its timing window.
+
+Watch **Render scale** and **Frame interval** when testing a sustained slowdown. Compare [raster at normal speed](https://eo2.lesroy.net/?render=raster&debug=1) with [raster targeting 30 FPS](https://eo2.lesroy.net/?render=raster&debug=1&fps=30) in the same lighting. The latter lowers the 3D frame budget for that URL only. Motion still follows elapsed time.
 
 Run `node check-debug.mjs` to check local assets in Chromium or set `SITE` to test a deployment.
 
