@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  /><title>All aboard! EO turns 2</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>All aboard! EO turns 2</title>
   <link
     rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🚂%3C/text%3E%3C/svg%3E"
@@ -14,6 +14,28 @@
       if (saved === "light" || saved === "dark")
         document.documentElement.dataset.mode = saved;
     } catch {}
+
+    // Auto advertises both supported palettes to Safari. Give extensions
+    // the active one separately, independent of San Francisco daylight.
+    const systemDark = matchMedia("(prefers-color-scheme: dark)");
+    const scheme = document.querySelector('meta[name="color-scheme"]');
+    const darkReaderLock = document.createElement("meta");
+    darkReaderLock.name = "darkreader-lock";
+    function syncColorScheme() {
+      const root = document.documentElement;
+      const mode = root.dataset.mode;
+      const dark = mode === "dark" || (mode !== "light" && systemDark.matches);
+      const supported = { light: "light only", dark: "dark" };
+      scheme.content = supported[mode] || "light dark";
+      root.dataset.theme = dark ? "dark" : "light";
+      root.classList.toggle("dark", dark);
+      // Dark Reader can already be active when switching from light to dark.
+      if (!dark) darkReaderLock.remove();
+      else if (!darkReaderLock.isConnected)
+        document.head.append(darkReaderLock);
+    }
+    syncColorScheme();
+    systemDark.addEventListener("change", syncColorScheme);
   </script>
   <link rel="stylesheet" href="/style.css" />
   <main>

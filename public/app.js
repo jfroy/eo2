@@ -10,6 +10,7 @@ function showSky(state) {
   for (const key of ["night", "warmth", "lamps"])
     root.style.setProperty("--" + key, state[key]);
   root.classList.toggle("after-dark", state.night > 0.51);
+  root.classList.toggle("full-night", state.night === 1);
   root.style.setProperty("--sun-side", state.east > 0 ? "80%" : "20%");
   renderLight?.(state);
 }
@@ -33,6 +34,7 @@ appearance.querySelector('input[value="' + mode() + '"]').checked = true;
 appearance.addEventListener("change", (event) => {
   const selected = event.target.value;
   root.dataset.mode = selected;
+  syncColorScheme();
   try {
     localStorage.setItem("eo-appearance", selected);
   } catch {}

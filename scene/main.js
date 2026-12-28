@@ -4,8 +4,7 @@ import { landscape } from "./town.js";
 import { rail, road, timetable, stationClock, schoolRoute } from "./motion.js";
 import { trainCar, truck, schoolBus } from "./vehicles.js";
 import { group, white } from "./model.js";
-import { preview } from "./rays/solids.js";
-import { setupPreview } from "./rays/preview.js";
+import { setupRays } from "./rays/controller.js";
 
 const holder = document.querySelector(".playground");
 const canvas = holder.querySelector("canvas");
@@ -41,9 +40,7 @@ sun.shadow.bias = -0.00024;
 const sky = new T.HemisphereLight(0xfffaff, 0xfadfc6, 1.53);
 scene.add(sun, sky);
 const rim = new T.DirectionalLight();
-const rays = preview
-  ? setupPreview(renderer, scene, camera, sun, sky, draw)
-  : null;
+const rays = setupRays(renderer, scene, camera, sun, sky, draw);
 rim.position.set(0, 4, -6);
 scene.add(rim);
 
@@ -129,10 +126,11 @@ function layout() {
   for (const { g } of engines) g.scale.setScalar(scale);
   for (const { g } of train) g.scale.setScalar(unit);
   if (lighting) lightScene(scene, lighting, sun, sky, rim, steam);
-  rays?.layout();
+  rays.layout();
   resize();
 }
 function resize() {
+  rays.resetTiming();
   const { clientWidth: w, clientHeight: h } = canvas;
   renderer.setPixelRatio(Math.min(2, devicePixelRatio, 2220 / w));
   renderer.setSize(w, h, false);
@@ -211,8 +209,7 @@ function draw(timestamp) {
   doors.forEach((door, i) => (door.scale.y = 1 - 0.967 * openness[i]));
   // Count all passes of one scene frame, including the ray buffers.
   if (debug) renderer.info.reset();
-  if (rays) rays.render(paused);
-  else renderer.render(scene, camera);
+  rays.render(paused);
   debug?.frame(timestamp);
 }
 
@@ -224,7 +221,7 @@ let lost = false,
   frame = 0;
 function tick(now) {
   if (!last || now - last > 14) {
-    if (last) rays?.adapt(now - last);
+    if (last) rays.adapt(now - last);
     if (last) elapsed += Math.min(0.085, (now - last) / 1000);
     last = now;
     draw(now);
@@ -241,7 +238,8 @@ function sync() {
   cancelAnimationFrame(frame);
   const state = playback();
   debug?.state(state);
-  if (rays && paused && inView && !lost && !document.hidden) draw();
+  rays.resetTiming();
+  if (rays.active && paused && inView && !lost && !document.hidden) draw();
   last = 0;
   if (state === "Running") frame = requestAnimationFrame(tick);
   button.title = paused ? "Play animation" : "Pause animation";
@@ -270,6 +268,7 @@ async function init() {
   });
   canvas.addEventListener("webglcontextrestored", () => {
     lost = false;
+    rays.restored();
     debug?.connect(renderer, rays);
     draw();
     holder.classList.add("ready");

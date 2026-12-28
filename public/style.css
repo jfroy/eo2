@@ -33,15 +33,18 @@
     linear-gradient(#96defa, #d8f5ff 63%, #fff6cc);
 }
 :root[data-mode="light"] {
-  color-scheme: light;
+  color-scheme: light only;
 }
-:root[data-mode="dark"] {
+:root[data-theme="dark"] {
   color-scheme: dark;
+}
+:root,
+body {
+  color: var(--ink);
+  background: var(--paper);
 }
 body {
   margin: 0;
-  color: var(--ink);
-  background: var(--paper);
   text-align: center;
   font:
     650 18px/1.4 Nunito,
@@ -167,6 +170,11 @@ b {
 .cloud::after {
   background-position-y: 100%;
   opacity: var(--night);
+}
+/* Keep daylight from showing through the soft edges of moonlit clouds. */
+.full-night .cloud,
+.full-night .cloud::before {
+  background-image: none;
 }
 .second {
   --shape: calc(200% / 3);

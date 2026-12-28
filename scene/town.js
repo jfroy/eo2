@@ -1,6 +1,6 @@
 import { lit, lantern, signalLight } from "./lighting.js";
 import { road } from "./motion.js";
-import { preview } from "./rays/solids.js";
+import { rayGeometry } from "./rays/solids.js";
 import * as T from "three";
 import {
   box,
@@ -615,14 +615,14 @@ export function landscape(scene, trackPath, width, scale, route) {
   );
   base.castShadow = false;
   // Batch asphalt and wood together. Only the fire station road scales with town.
-  const matte = preview ? group(ground) : ground;
-  const townRoad = preview ? group(matte) : town;
-  if (preview) townRoad.scale.copy(town.scale);
+  const matte = rayGeometry ? group(ground) : ground;
+  const townRoad = rayGeometry ? group(matte) : town;
+  if (rayGeometry) townRoad.scale.copy(town.scale);
   track(matte, trackPath);
   street(town, townRoad);
   const hands = station(town);
   schoolRoad(ground, matte, route, width / 35.6);
-  if (preview) {
+  if (rayGeometry) {
     const surface = bake(matte);
     surface.material = surface.material.clone();
     surface.material.defines = { MATTE_SURFACE: 1 };

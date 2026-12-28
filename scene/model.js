@@ -1,7 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { preview, recordPart, bindParts } from "./rays/solids.js";
+import { rayGeometry, recordPart, bindParts } from "./rays/solids.js";
 
 export const navy = 0x152c47,
   tire = 0x202536,
@@ -20,8 +20,8 @@ const paint = new T.MeshPhongMaterial({
   specular: 0x26221f,
   shininess: 25,
 });
-const metalPaint = preview ? paint.clone() : null;
-if (metalPaint) metalPaint.defines = { METAL_FINISH: 1 };
+const metalPaint = paint.clone();
+metalPaint.defines = { METAL_FINISH: 1 };
 const materials = new Map();
 export function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group();
@@ -91,14 +91,14 @@ export function bake(g, metals) {
     if (geo.index) geo = geo.toNonIndexed();
     geo.deleteAttribute("uv");
     const local = new T.Matrix4().multiplyMatrices(inverse, m.matrixWorld);
-    if (preview) recordPart(parts, m, local);
+    if (rayGeometry) recordPart(parts, m, local);
     geo.applyMatrix4(local);
     const count = geo.attributes.position.count,
       colors = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) m.material.color.toArray(colors, i * 3);
     geo.setAttribute("color", new T.BufferAttribute(colors, 3));
     // Preserve each part's finish without splitting the toy into more draw calls.
-    if (preview && metals) {
+    if (rayGeometry && metals) {
       const amount = metals.get(m.material.color.getHex()) ?? 0;
       geo.setAttribute(
         "metalness",
@@ -112,9 +112,9 @@ export function bake(g, metals) {
   for (const m of remove) m.removeFromParent();
   const model = new T.Mesh(
     mergeGeometries(geometries),
-    preview && metals ? metalPaint : paint,
+    rayGeometry && metals ? metalPaint : paint,
   );
-  if (preview) bindParts(model, parts);
+  if (rayGeometry) bindParts(model, parts);
   model.castShadow = model.receiveShadow = true;
   g.add(model);
   return model;

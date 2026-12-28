@@ -116,10 +116,14 @@ function render(puffs, column, i, j) {
     nz = c / length;
   const occlusion = 1 - clamp(sdf(nx * 10, ny * 10, z + nz * 10) / 10);
   const rim = (1 - nz) ** 3;
-  const light = clamp(
+  const daylight = clamp(
     0.5 - 0.43 * ny - 0.15 * nx + 0.12 * nz - 0.38 * occlusion + 0.3 * rim,
   );
+  // Broad night-sky fill keeps each puff rounded without lighting its top
+  // more than its underside. Leave only a soft shadow where puffs meet.
+  const moonlight = 0.5 + 0.17 * nz - 0.1 * occlusion;
   for (const [row, [shade, mid, sun]] of palettes.entries()) {
+    const light = row === 2 ? moonlight : daylight;
     const offset = 4 * ((j + row * height) * stride + column * width + i);
     for (let ch = 0; ch < 3; ch++) {
       const color = mix(

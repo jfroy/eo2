@@ -1,0 +1,99 @@
+import { createTracer } from "./renderer.js";
+import { rayQuality, rendererChoice } from "./quality.js";
+import { enableRayGeometry } from "./solids.js";
+
+// The comparison button is opt-in. Automatic selection never adds UI to the invitation.
+export function setupRays(renderer, scene, camera, sun, sky, redraw) {
+  const requested = new URLSearchParams(location.search).get("render");
+  const choice = rendererChoice(renderer.getContext(), requested);
+  const automatic = choice === "auto";
+  const quality = rayQuality(automatic);
+  let reason = { software: "Auto · software GPU", raster: "Manual · raster" }[
+    choice
+  ];
+  let tracer, toggle;
+  let enabled = !reason;
+  if (enabled) enableRayGeometry();
+
+  function display() {
+    if (!toggle) return;
+    toggle.textContent = "✦ Ray tracing " + (enabled ? "on" : "off");
+    toggle.setAttribute("aria-pressed", String(enabled));
+  }
+  if (choice === "ray") {
+    toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "ray-mode";
+    toggle.setAttribute("aria-label", "Ray tracing");
+    document.querySelector(".appearance").after(toggle);
+    toggle.onclick = () => {
+      enabled = !enabled;
+      quality.reset();
+      display();
+      redraw();
+    };
+    display();
+  }
+
+  function fallback(why, error) {
+    if (error) console.warn("Ray tracing unavailable", error);
+    reason = why;
+    tracer?.dispose();
+    tracer = null;
+    enabled = false;
+    if (toggle) {
+      display();
+      toggle.disabled = true;
+      toggle.title = "This browser couldn’t render the ray-traced scene.";
+    }
+  }
+
+  return {
+    get active() {
+      return enabled && !!tracer;
+    },
+    get selection() {
+      return reason ?? (automatic ? "Auto · adaptive" : "Manual · ray");
+    },
+    get status() {
+      return this.active ? tracer.resolution : "Off";
+    },
+    layout() {
+      if (reason) return;
+      tracer?.dispose();
+      tracer = null;
+      try {
+        tracer = createTracer(renderer, scene, camera, sun, sky);
+      } catch (error) {
+        fallback("Setup failed", error);
+      }
+    },
+    resetTiming: quality.reset,
+    adapt(ms) {
+      if (!this.active) return;
+      const fps = quality.sample(ms);
+      if (fps !== undefined) fallback("Auto · " + fps + " FPS at minimum");
+    },
+    restored() {
+      if (automatic && tracer) fallback("Auto · context lost");
+    },
+    render(paused) {
+      if (!tracer) return renderer.render(scene, camera);
+      const previous = renderer.debug.onShaderError;
+      let failed = false;
+      renderer.debug.onShaderError = () => {
+        failed = true;
+      };
+      try {
+        tracer.draw(enabled, paused ? 1080 : quality.width);
+        renderer.render(scene, camera);
+        if (failed) throw new Error("Shader compilation failed");
+      } catch (error) {
+        fallback("Render failed", error);
+        renderer.render(scene, camera);
+      } finally {
+        renderer.debug.onShaderError = previous;
+      }
+    },
+  };
+}

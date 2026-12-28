@@ -15,7 +15,17 @@ try {
   page.setDefaultTimeout(10000);
   await page.clock.setFixedTime(new Date("2027-06-21T20:00Z"));
   await page.emulateMedia({ colorScheme: "dark" });
+  // Check what a theme detector can see before the main page module runs.
+  await page.addInitScript(() => {
+    document.addEventListener("readystatechange", () => {
+      if (document.readyState === "interactive")
+        window.startupScheme = document.querySelector(
+          'meta[name="color-scheme"]',
+        )?.content;
+    });
+  });
   await page.goto(site);
+  assert.equal(await page.evaluate(() => window.startupScheme), "light dark");
   const button = page.locator(".appearance .playback");
   await button.waitFor();
   assert.equal(await button.getAttribute("aria-label"), "Play animation");
@@ -107,26 +117,49 @@ try {
   const select = (mode) =>
     page.check('.appearance input[value="' + mode + '"]');
   const verify = async (mode, darkPage, night) => {
+    const scheme = darkPage ? "dark" : "light";
+    const supported = { auto: "light dark", dark: "dark", light: "light only" };
+    const paper = darkPage ? "rgb(16, 30, 52)" : "rgb(255, 249, 232)";
+    // Chromium delivers matchMedia change events on the next rendering step.
+    await page.waitForFunction(
+      (expected) => document.documentElement.dataset.theme === expected,
+      scheme,
+    );
     const actual = await page.evaluate(() => [
       document.querySelector(".appearance input:checked").value,
+      document.querySelector('meta[name="color-scheme"]')?.content,
+      document.documentElement.classList.contains("dark"),
+      getComputedStyle(document.documentElement).colorScheme,
+      document.querySelectorAll('meta[name="darkreader-lock"]').length,
+      getComputedStyle(document.documentElement).backgroundColor,
       getComputedStyle(document.body).backgroundColor,
       Number(document.documentElement.style.getPropertyValue("--night")),
     ]);
     assert.deepEqual(actual, [
       mode,
-      darkPage ? "rgb(16, 30, 52)" : "rgb(255, 249, 232)",
+      supported[mode],
+      darkPage,
+      darkPage ? "dark" : supported[mode],
+      darkPage ? 1 : 0,
+      paper,
+      paper,
       night,
     ]);
   };
   await verify("auto", true, 0);
   await page.emulateMedia({ colorScheme: "light" });
   await verify("auto", false, 0);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await verify("auto", true, 0);
   await select("light");
+  await verify("light", false, 0);
+  await page.emulateMedia({ colorScheme: "light" });
   const noon = await frame();
   await select("dark");
   await verify("dark", true, 1);
   assert.ok(!(await frame()).equals(noon), "A paused scene must relight");
   await page.reload();
+  assert.equal(await page.evaluate(() => window.startupScheme), "dark");
   await page.waitForSelector(".playground.ready");
   await verify("dark", true, 1);
   await page.clock.setFixedTime(new Date("2027-06-22T07:00Z"));

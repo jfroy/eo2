@@ -3,8 +3,12 @@ import * as T from "three";
 // Keep a lightweight description of the original solids when Three merges
 // them into a draw call. The visible surfaces still use the detailed mesh.
 const baked = new WeakMap();
-export const preview =
-  new URLSearchParams(globalThis.location?.search).get("render") === "ray";
+// Set once before constructing the toys. Raster-only loads skip the extra
+// geometry descriptions and finish attributes.
+export let rayGeometry = false;
+export function enableRayGeometry() {
+  rayGeometry = true;
+}
 
 function describe(mesh, local) {
   const g = mesh.geometry,

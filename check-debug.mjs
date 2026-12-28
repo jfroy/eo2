@@ -45,6 +45,7 @@ try {
   await panel.locator("summary").click();
   assert.equal(await field("fps"), "Paused");
   assert.match(await field("mode"), /Hybrid/);
+  assert.equal(await field("selection"), "Manual · ray");
   assert.match(await field("rays"), /^1080 × /);
   const hybrid = Number(await field("calls"));
   await toggle.click();
@@ -70,10 +71,11 @@ try {
   await play.click();
   assert.equal(await field("fps"), "Paused");
   assert.equal(await field("time"), "—");
-  await page.goto(origin + "/?debug=1");
+  await page.goto(origin + "/?debug=1&render=raster");
   await play.waitFor();
   await panel.waitFor();
   assert.match(await field("mode"), /Raster/);
+  assert.equal(await field("selection"), "Manual · raster");
   assert.equal(await field("rays"), "Off");
   await page.evaluate(() =>
     document.querySelector("form").scrollIntoView({ behavior: "instant" }),
@@ -82,6 +84,41 @@ try {
     () =>
       document.querySelector('[data-key="fps"]').textContent === "Offscreen",
   );
+  // Exercise auto selection with the same WebGL renderer, varying only the
+  // advertised name and the animation clock. No production test switches.
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const get = gl.getParameter;
+    gl.getParameter = function (key) {
+      if (key === 0x9246 || key === this.RENDERER)
+        return location.hash === "#software" ? "SwiftShader" : "WebKit WebGL";
+      return get.call(this, key);
+    };
+    const raf = window.requestAnimationFrame.bind(window);
+    let time = 0;
+    window.requestAnimationFrame = (callback) =>
+      raf(() => callback((time += 250)));
+  });
+  await page.goto(origin + "/?debug=1#software");
+  await play.waitFor();
+  assert.equal(await field("selection"), "Auto · software GPU");
+  assert.match(await field("mode"), /Raster/);
+  await page.goto(origin + "/?debug=1");
+  await page.reload();
+  await play.waitFor();
+  assert.equal(await toggle.count(), 0);
+  assert.equal(await field("selection"), "Auto · adaptive");
+  assert.match(await field("mode"), /Hybrid/);
+  await play.click();
+  await page.waitForFunction(() =>
+    document
+      .querySelector('[data-key="selection"]')
+      .textContent.includes("FPS at minimum"),
+  );
+  assert.match(await field("mode"), /Raster/);
+  assert.equal(await field("rays"), "Off");
+  assert.ok(Number(await field("calls")) > 0);
+  console.log("Auto hybrid, software exclusion and live fallback passed");
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });

@@ -47,21 +47,29 @@ The clouds use four rounded 3D shapes rendered in three lighting conditions. CSS
 
 Auto follows the system color scheme for page colors. The sky, shadows and lamps follow the sun at Balboa Park, calculated in `public/solar.js` and updated every minute. Light and Dark lock the lighting to solar noon and midnight. Switching modes runs a short solar time lapse unless the scene is paused or reduced motion is enabled. The station clock always uses San Francisco time. The browser saves the selection under `eo-appearance`.
 
+Keep the `color-scheme` meta declaration before the first script. Auto advertises `light dark` from first paint, while `data-theme` and the `dark` class identify the active palette. The `after-dark` class belongs to the scenery. Dark Reader gets its lock only when the page palette is dark. Some extensions, including Night Eye 6.1.1, still recolor the artwork and may require a site exception.
+
+For [Safari Adaptive Dark Mode](https://webkit.org/blog/18541/introducing-adaptive-dark-mode/), compare the actual page visually with the feature enabled and disabled on Safari 27.3 or later. Check a fresh Auto load on a dark system and reload after selecting Light. The sky, pennants and RSVP button should retain their original colors. WebKit hides adaptive color changes from computed style queries.
+
 `npm test` checks the train routes, school bus stops, San Francisco clock across daylight-saving changes and firehouse approach as well as the RSVP handler. `node check-scene.mjs` uses Chromium against the local preview on port 8792. It does not submit any RSVP.
 
-## Ray-tracing preview
+## Automatic ray tracing
 
-Open [the WebGL 2 preview](https://eo2.lesroy.net/?render=ray) or append `?render=ray` to the local URL. Pause the animation and use **Ray tracing** to compare the exact same frame. The ordinary invitation keeps the standard renderer. The Git tag `before-ray-tracing` points to the version before the preview.
+The invitation tries hybrid rendering on WebGL 2 and skips known software GPUs. A generic or hidden GPU name still gets a trial. The site uses visible animation frames to decide whether to keep ray tracing. It reevaluates on each load and stores no device profile.
+
+The ray buffer starts at 480 pixels wide and can grow to 720 or 896 after two fast samples above 45 FPS. Below 28 FPS it steps down, as low as 320 pixels. Two consecutive slow samples at minimum resolution switch the page to raster for the rest of the visit. Each sample covers at least half a second and six frames, ignoring the longest interval. Three consecutive frame intervals of 125 ms or more speed up the fallback. Pauses, resizes, and returning to the page restart timing. Paused hybrid frames use up to 1080 pixels. The primary scene resolution stays the same.
+
+Use [ray tracing](https://eo2.lesroy.net/?render=ray) to keep hybrid rendering even at low frame rates, or [raster](https://eo2.lesroy.net/?render=raster) to skip tracing. Only `?render=ray` shows the comparison button. Pause and toggle it to compare the same frame.
 
 This is a hybrid renderer. Three.js draws the primary surfaces and direct shadows. An extra normal and depth pass locates the first surface under each pixel. A WebGL fragment shader then traces one reflection ray and one diffuse ray into the 3D scene. It uses those hits for glossy reflections, ambient occlusion and a single bounce of colour. A bilateral filter reduces grain while preserving the edges of the toys. The signs, steam and transparent overlays use their existing rendering passes.
 
-The ray pass uses the original boxes, ellipsoids and tapered cylinders saved before merging the meshes. It approximates rounded corners and skips tiny details, custom extrusions, flat scenery, transparent surfaces and balloons. A bounding volume hierarchy per moving assembly keeps the rays aligned with the vehicles. The ray buffer adjusts resolution during animation and can switch off on a very slow device. Pause for the highest resolution. A shader error falls back to the regular renderer.
+The ray pass uses the original boxes, ellipsoids and tapered cylinders saved before merging the meshes. It approximates rounded corners and skips tiny details, custom extrusions, flat scenery, transparent surfaces and balloons. A bounding volume hierarchy per moving assembly keeps the rays aligned with the vehicles. A shader error falls back to the regular renderer.
 
 Run `npm run build`, `npm test` and `node check-rays.mjs`. The last command uses local assets and Chromium with software WebGL. Set `CHROMIUM` to override its executable or `SITE` to check an existing deployment. Browser checks cover both renderers, motion, appearance changes, responsive layouts and a simulated shader failure.
 
 ## Renderer diagnostics
 
-Open the [standard renderer with diagnostics](https://eo2.lesroy.net/?debug=1) or [ray-tracing preview with diagnostics](https://eo2.lesroy.net/?render=ray&debug=1). Remove `debug=1` to turn the overlay off. This flag only applies to the URL, and the page keeps the diagnostic data in memory.
+Open [automatic selection](https://eo2.lesroy.net/?debug=1), [ray tracing](https://eo2.lesroy.net/?render=ray&debug=1) or [raster](https://eo2.lesroy.net/?render=raster&debug=1) with diagnostics. Expand the panel and check **Selection** to see the mode or fallback reason. Remove `debug=1` to turn the overlay off. This flag only applies to the URL, and the page keeps the diagnostic data in memory.
 
 The top-left readout counts scene animation frames over intervals of at least half a second. Expand it to see the mean frame interval, canvas and ray buffer dimensions in pixels, draw calls and triangles across all render passes, and the GPU description exposed by the browser. The interval includes scheduling time and is not an isolated GPU timing. Hybrid means ray tracing is active. Raster means the standard renderer is active. When paused or offscreen, the readout reports that state and resets its timing window.
 

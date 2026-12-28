@@ -40,6 +40,7 @@ export function createPanel() {
     <dl>
       <dt>Frame interval</dt><dd data-key="time"></dd>
       <dt>Canvas</dt><dd data-key="size"></dd>
+      <dt>Selection</dt><dd data-key="selection"></dd>
       <dt>Ray buffer</dt><dd data-key="rays"></dd>
       <dt>Draw calls</dt><dd data-key="calls"></dd>
       <dt>Triangles</dt><dd data-key="triangles"></dd>
@@ -72,7 +73,8 @@ export function createPanel() {
     active = !!rays?.active;
     cells.mode.textContent = active ? "WebGL 2 · Hybrid" : "WebGL 2 · Raster";
     cells.size.textContent = width + " × " + height;
-    cells.rays.textContent = rays?.status ?? "Off";
+    cells.selection.textContent = rays.selection;
+    cells.rays.textContent = rays.status;
     cells.calls.textContent = calls.toLocaleString();
     cells.triangles.textContent = triangles.toLocaleString();
   }
@@ -80,14 +82,22 @@ export function createPanel() {
     panel.dataset.running = "false";
     cells.fps.textContent = "Still";
     cells.mode.textContent = reason;
-    for (const key of ["size", "rays", "time", "calls", "triangles", "gpu"])
+    for (const key of [
+      "size",
+      "selection",
+      "rays",
+      "time",
+      "calls",
+      "triangles",
+      "gpu",
+    ])
       cells[key].textContent = "—";
   }
   return {
     still,
-    connect(engine, preview) {
+    connect(engine, controller) {
       renderer = engine;
-      rays = preview;
+      rays = controller;
       renderer.info.autoReset = false;
       cells.gpu.textContent = gpuName(renderer.getContext());
       positionSwitch();
