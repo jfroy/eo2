@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 
 test("The EO Express tickets keep RSVP details readable without artwork", () => {
   const guest = { email: "guest@example.org", adults: 1, kids: 2 };
+  assert.equal(time, "10:00 AM – 1:00 PM");
   const yes = confirmation({ ...guest, going: "yes" });
   const no = confirmation({ ...guest, going: "no" });
   for (const { from, subject, html, text } of [yes, no]) {
@@ -159,7 +160,10 @@ test("RSVP persistence, confirmation, changes and failures", async (t) => {
   for (const body of [ticket.text, ticket.html]) {
     assert.match(body, /2 adultos y 1 niño/);
     assert.match(body, /Sábado, 20 de marzo de 2027/);
-    assert.match(body.replaceAll("&nbsp;", " "), /9:00 a\. m\. – 1:00 p\. m\./);
+    assert.match(
+      body.replaceAll("&nbsp;", " "),
+      /10:00 a\. m\. – 1:00 p\. m\./,
+    );
     assert.match(body, /\?lang=es#rsvp=/);
   }
   assert.equal((await prefill(tokenFrom(ticket))).status, 200);

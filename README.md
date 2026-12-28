@@ -29,7 +29,7 @@ Run `node check-language.mjs` to check language selection, screen sizes and the 
 
 ## Launch
 
-1. The invitation uses the full March 20 reservation window. Adjust public/party.js if guest hours differ.
+1. Guest hours on March 20 are 10 AM to 1 PM in San Francisco. The first hour of the permit is for setup. Edit `public/party.js` to update the site and future emails.
 2. For CLI deployments run `npx wrangler login`. For a new deployment, create your own D1 database and replace the placeholder database ID in `wrangler.jsonc`. Update the domain, sender, host address and queue configuration throughout the project for your environment before deploying.
 3. Run `npx wrangler d1 migrations apply DB --remote`.
 4. Cloudflare Email Sending is configured for parents@lesroy.net. Keep the sender binding in sync with email.js.

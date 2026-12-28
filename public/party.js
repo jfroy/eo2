@@ -1,6 +1,6 @@
 // The invitation and tickets show local park time, wherever the guest lives.
 const day = new Date("2027-03-20T00:00:00Z");
-const start = 9,
+const start = 10,
   end = 13;
 
 export function partyDetails(lang) {
