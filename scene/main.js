@@ -6,6 +6,8 @@ import { trainCar, truck, schoolBus } from "./vehicles.js";
 import { group, white } from "./model.js";
 import { setupRays } from "./rays/controller.js";
 
+performance.mark("eo-module");
+const benchmark = new URLSearchParams(location.search).get("bench") === "1";
 const holder = document.querySelector(".playground");
 const canvas = holder.querySelector("canvas");
 const button = document.querySelector(".playback");
@@ -77,7 +79,7 @@ export function setLighting(state) {
   if (!town) return;
   lightScene(scene, lighting, sun, sky, rim, steam);
   // While playing, tick draws the new lighting along with the moving toys.
-  if (!lost && (paused || !inView)) draw();
+  if (!first && !lost && (paused || !inView)) draw();
 }
 function layout() {
   if (town) {
@@ -127,17 +129,47 @@ function layout() {
   for (const { g } of train) g.scale.setScalar(unit);
   if (lighting) lightScene(scene, lighting, sun, sky, rim, steam);
   rays.layout();
-  resize();
+  if (!first) resize(true);
 }
-function resize() {
-  rays.resetTiming();
+let lastWidth, lastHeight, lastRatio;
+function resize(force = false) {
   const { clientWidth: w, clientHeight: h } = canvas;
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio, 2220 / w));
+  const ratio = Math.min(2, devicePixelRatio, 2220 / w);
+  if (!force && w === lastWidth && h === lastHeight && ratio === lastRatio)
+    return;
+  lastWidth = w;
+  lastHeight = h;
+  lastRatio = ratio;
+  rays.resetTiming();
+  renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   draw();
 }
 
 const wrap = (x) => x - Math.floor(x);
+// Poll a fence once per animation frame. Never block the main thread waiting
+// for GPU work. Completion is an upper bound, not a display presentation time.
+function afterFrame(done) {
+  const gl = renderer.getContext();
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  const start = performance.now();
+  function poll() {
+    const result =
+      fence && !gl.isContextLost()
+        ? gl.clientWaitSync(fence, 0, 0)
+        : gl.WAIT_FAILED;
+    if (result === gl.TIMEOUT_EXPIRED && performance.now() - start < 5000)
+      return requestAnimationFrame(poll);
+    if (fence) gl.deleteSync(fence);
+    done(result === gl.ALREADY_SIGNALED || result === gl.CONDITION_SATISFIED);
+  }
+  requestAnimationFrame(poll);
+}
+
+let first = true,
+  starting = true,
+  hybrid = false;
 function draw(timestamp) {
   // Advance by arc length so wheel speed stays constant on the curves.
   const distance = schedule.distance(elapsed);
@@ -210,6 +242,23 @@ function draw(timestamp) {
   // Count all passes of one scene frame, including the ray buffers.
   if (debug) renderer.info.reset();
   rays.render(paused);
+  if (first) {
+    first = false;
+    if (rays.active) performance.mark("eo-first-ray");
+    performance.mark("eo-submit");
+    afterFrame((complete) => {
+      starting = false;
+      performance.mark(complete ? "eo-frame" : "eo-frame-missed");
+      if (!lost) rays.upgrade();
+    });
+  }
+  if (benchmark && rays.active && !hybrid) {
+    hybrid = true;
+    performance.mark("eo-hybrid-submit");
+    afterFrame((complete) =>
+      performance.mark(complete ? "eo-hybrid" : "eo-hybrid-missed"),
+    );
+  }
   debug?.frame(timestamp);
 }
 
@@ -220,7 +269,7 @@ let lost = false,
   last = 0,
   frame = 0;
 function tick(now) {
-  if (!last || now - last > 14) {
+  if (!starting && (!last || now - last > 14)) {
     if (last) rays.adapt(now - last);
     if (last) elapsed += Math.min(0.085, (now - last) / 1000);
     last = now;
@@ -234,12 +283,13 @@ function playback() {
   if (!inView) return "Offscreen";
   return paused ? "Paused" : "Running";
 }
-function sync() {
+function sync(initial = false) {
   cancelAnimationFrame(frame);
   const state = playback();
   debug?.state(state);
   rays.resetTiming();
-  if (rays.active && paused && inView && !lost && !document.hidden) draw();
+  if (!initial && rays.active && paused && inView && !lost && !document.hidden)
+    draw();
   last = 0;
   if (state === "Running") frame = requestAnimationFrame(tick);
   button.title = paused ? "Play animation" : "Pause animation";
@@ -247,11 +297,26 @@ function sync() {
   button.hidden = lost;
   document.querySelector("header").classList.toggle("paused", paused);
 }
-async function init() {
+export async function init() {
   await document.fonts.load("20px Lilita").catch(() => {});
+  performance.mark("eo-font");
+  const phone = compact.matches;
   layout();
+  performance.mark("eo-models");
+  // Link the first batch together and keep the invitation interactive where
+  // the driver supports nonblocking completion checks.
+  const parallel = renderer.extensions.has("KHR_parallel_shader_compile");
+  if (parallel) performance.mark("eo-parallel");
+  const linking = parallel
+    ? renderer.compileAsync(scene, camera)
+    : renderer.compile(scene, camera);
+  performance.mark("eo-compile-queued");
+  if (parallel) await linking;
+  performance.mark("eo-compiled");
+  if (phone !== compact.matches) layout();
+  resize(true);
   holder.classList.add("ready");
-  new ResizeObserver(resize).observe(canvas);
+  new ResizeObserver(() => resize()).observe(canvas);
   compact.addEventListener("change", layout);
   button.addEventListener("click", () => {
     paused = !paused;
@@ -274,11 +339,11 @@ async function init() {
     holder.classList.add("ready");
     sync();
   });
-  document.addEventListener("visibilitychange", sync);
+  document.addEventListener("visibilitychange", () => sync());
   new IntersectionObserver(([entry]) => {
+    if (inView === entry.isIntersecting) return;
     inView = entry.isIntersecting;
     sync();
   }).observe(holder);
-  sync();
+  sync(true);
 }
-init();

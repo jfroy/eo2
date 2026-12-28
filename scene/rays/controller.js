@@ -11,7 +11,10 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
   let reason = { software: "Auto · software GPU", raster: "Manual · raster" }[
     choice
   ];
-  let tracer, toggle;
+  let tracer,
+    toggle,
+    generation = 0,
+    ready = !automatic;
   let enabled = !reason;
   if (enabled) enableRayGeometry();
 
@@ -36,6 +39,7 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
   }
 
   function fallback(why, error) {
+    performance.mark("eo-fallback");
     if (error) console.warn("Ray tracing unavailable", error);
     reason = why;
     tracer?.dispose();
@@ -58,12 +62,36 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
     get status() {
       return this.active ? tracer.resolution : "Off";
     },
+    async upgrade() {
+      if (!automatic || reason || ready) return;
+      ready = true;
+      const version = generation;
+      let candidate;
+      try {
+        performance.mark("eo-upgrade");
+        candidate = createTracer(renderer, scene, camera, sun, sky);
+        await candidate.prepare();
+        // A layout change or context loss can invalidate this scene while
+        // the GPU is still linking. Never attach stale materials to it.
+        if (version !== generation) return candidate.dispose();
+        performance.mark("eo-prepared");
+        tracer = candidate;
+        tracer.install();
+        quality.reset();
+        redraw();
+      } catch (error) {
+        if (candidate !== tracer) candidate?.dispose();
+        if (version === generation) fallback("Setup failed", error);
+      }
+    },
     layout() {
-      if (reason) return;
+      generation++;
+      if (reason || !ready) return;
       tracer?.dispose();
       tracer = null;
       try {
         tracer = createTracer(renderer, scene, camera, sun, sky);
+        tracer.install();
       } catch (error) {
         fallback("Setup failed", error);
       }
@@ -75,7 +103,8 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
       if (fps !== undefined) fallback("Auto · " + fps + " FPS at minimum");
     },
     restored() {
-      if (automatic && tracer) fallback("Auto · context lost");
+      generation++;
+      if (automatic) fallback("Auto · context lost");
     },
     render(paused) {
       if (!tracer) return renderer.render(scene, camera);
@@ -87,6 +116,7 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
       try {
         tracer.draw(enabled, paused ? 1080 : quality.width);
         renderer.render(scene, camera);
+        tracer.releaseSamples();
         if (failed) throw new Error("Shader compilation failed");
       } catch (error) {
         fallback("Render failed", error);

@@ -130,7 +130,7 @@ export function createTracer(renderer, scene, camera, sun, sky) {
     rayEnabled: { value: true },
     viewportSize: { value: new T.Vector2() },
   };
-  const materials = new Set();
+  const materials = new Map();
   scene.traverse((mesh) => {
     if (
       !mesh.isMesh ||
@@ -139,10 +139,9 @@ export function createTracer(renderer, scene, camera, sun, sky) {
       !mesh.receiveShadow
     )
       return;
-    mesh.layers.enable(1);
-    materials.add(mesh.material);
+    materials.set(mesh.material, mesh.geometry);
   });
-  for (const paint of materials) {
+  function finish(paint) {
     paint.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, composite);
       if (paint.defines?.METAL_FINISH) {
@@ -175,6 +174,34 @@ export function createTracer(renderer, scene, camera, sun, sky) {
     paint.needsUpdate = true;
   }
 
+  let installed = false;
+  const temporary = [];
+  // Compile with the real light counts and vertex attributes. Keep rendering
+  // with the unmodified raster materials until the new programs are ready.
+  function prepare() {
+    const samples = new T.Group();
+    for (const [paint, geometry] of materials) {
+      const copy = paint.clone();
+      copy.defines = paint.defines;
+      finish(copy);
+      samples.add(new T.Mesh(geometry, copy));
+      temporary.push(copy);
+    }
+    for (const pass of [material, filters[0]])
+      samples.add(new T.Mesh(quad.geometry, pass));
+    return renderer.compileAsync(samples, camera, scene);
+  }
+  function install() {
+    installed = true;
+    scene.traverse((mesh) => {
+      if (materials.has(mesh.material)) mesh.layers.enable(1);
+    });
+    for (const paint of materials.keys()) finish(paint);
+  }
+  function releaseSamples() {
+    for (const copy of temporary) copy.dispose();
+    temporary.length = 0;
+  }
   function draw(enabled, width) {
     composite.rayEnabled.value = enabled;
     if (!enabled) return;
@@ -238,12 +265,15 @@ export function createTracer(renderer, scene, camera, sun, sky) {
     }
   }
   function dispose() {
-    scene.traverse((mesh) => {
-      if (mesh.isMesh) mesh.layers.disable(1);
-    });
-    for (const paint of materials) {
-      delete paint.onBeforeCompile;
-      paint.needsUpdate = true;
+    releaseSamples();
+    if (installed) {
+      scene.traverse((mesh) => {
+        if (mesh.isMesh) mesh.layers.disable(1);
+      });
+      for (const paint of materials.keys()) {
+        delete paint.onBeforeCompile;
+        paint.needsUpdate = true;
+      }
     }
     tree.texture.dispose();
     material.dispose();
@@ -255,6 +285,9 @@ export function createTracer(renderer, scene, camera, sun, sky) {
   }
   return {
     draw,
+    prepare,
+    install,
+    releaseSamples,
     dispose,
     get resolution() {
       return `${rays.width} × ${rays.height}`;

@@ -41,6 +41,7 @@ appearance.addEventListener("change", (event) => {
   updateSky(true);
 });
 updateSky();
+root.classList.remove("pending-sky");
 setInterval(() => {
   if (!transition && !document.hidden && mode() === "auto") updateSky();
 }, 60000);
@@ -288,6 +289,9 @@ form.onsubmit = async (e) => {
   }
 };
 
+const bench = new URLSearchParams(location.search).get("bench") === "1";
+if (bench) import("./bench.js");
+performance.mark("eo-context-start");
 // Keep the invitation usable with a still scene if WebGL is disabled.
 const canvas = document.querySelector(".playground canvas");
 const diagnostics =
@@ -301,16 +305,20 @@ if (
     powerPreference: "low-power",
   })
 ) {
+  performance.mark("eo-context");
   import("./toys.js")
-    .then((module) => {
+    .then(async (module) => {
       renderLight = module.setLighting;
       renderLight(sky);
+      await module.init();
       diagnostics?.then((panel) => module.attachDebug(panel));
     })
     .catch((error) => {
+      performance.mark("eo-unavailable");
       console.warn("Could not load the toy scene.", error);
       diagnostics?.then((panel) => panel.still("Scene unavailable"));
     });
 } else {
+  performance.mark("eo-unavailable");
   diagnostics?.then((panel) => panel.still("WebGL 2 unavailable"));
 }

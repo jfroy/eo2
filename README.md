@@ -67,6 +67,8 @@ For [Safari Adaptive Dark Mode](https://webkit.org/blog/18541/introducing-adapti
 
 ## Automatic ray tracing
 
+Automatic mode submits a raster frame first. A WebGL fence polled once per animation frame lets the page wait for that draw without blocking input. After the first frame, the renderer builds the ray hierarchy and prepares the hybrid materials separately. Three.js can check for shader completion asynchronously when the driver exposes `KHR_parallel_shader_compile`. Once ready, the new programs take over and the adaptive performance trial begins. Forced ray mode still starts directly in hybrid.
+
 The invitation tries hybrid rendering on WebGL 2 and skips known software GPUs. A generic or hidden GPU name still gets a trial. The site uses visible animation frames to decide whether to keep ray tracing. It reevaluates on each load and stores no device profile.
 
 The ray buffer starts at 480 pixels wide and can grow to 720 or 896 after two fast samples above 45 FPS. Below 28 FPS it steps down, as low as 320 pixels. Two consecutive slow samples at minimum resolution switch the page to raster for the rest of the visit. Each sample covers at least half a second and six frames, ignoring the longest interval. Three consecutive frame intervals of 125 ms or more speed up the fallback. Pauses, resizes, and returning to the page restart timing. Paused hybrid frames use up to 1080 pixels. The primary scene resolution stays the same.
@@ -86,3 +88,17 @@ Open [automatic selection](https://eo2.lesroy.net/?debug=1), [ray tracing](https
 The top-left readout counts scene animation frames over intervals of at least half a second. Expand it to see the mean frame interval, canvas and ray buffer dimensions in pixels, draw calls and triangles across all render passes, and the GPU description exposed by the browser. The interval includes scheduling time and is not an isolated GPU timing. Hybrid means ray tracing is active. Raster means the standard renderer is active. When paused or offscreen, the readout reports that state and resets its timing window.
 
 Run `node check-debug.mjs` to check local assets in Chromium or set `SITE` to test a deployment.
+
+## Startup benchmarks
+
+Open the [startup test](https://eo2.lesroy.net/?bench=1) on the device to measure. Keep the tab visible, with the scene at the top. For a first visit, use a fresh private browsing session. A new private tab can still share caches with other tabs, and a browser or graphics driver can retain compiled programs. Keep orientation, network, power mode and appearance constant during a comparison.
+
+1. Wait for the timings panel, then select **Test reload**. The first sample stays in tab storage across that reload.
+2. Select **Copy results**. Include the device model, browser and OS version with the copied table. The page does not upload timings or include the URL, invitation token or form contents.
+3. For a control, repeat with [raster only](https://eo2.lesroy.net/?bench=1&render=raster) or [direct hybrid](https://eo2.lesroy.net/?bench=1&render=ray). For comparable first visits, use separate fresh sessions.
+
+Times are milliseconds from navigation. Δ rows measure durations. First 3D frame and First hybrid sample GPU command completion at the next animation callback. This can include scheduling delays and precedes or follows the actual screen update. The first draw can include shader compilation, linking, buffer uploads and rendering. Async link measures the browser's wait for program readiness when supported. A dash means unavailable or skipped. Renderer describes the state at sampling time. Use `?debug=1` for sustained frame rate and later automatic fallback.
+
+Run `MODES=trial RUNS=5 node bench.mjs` for five fresh desktop Chrome processes and one reload per process against production. The trial hides the GPU name so headless software graphics can exercise the automatic upgrade. The reported GPU is the actual one. Use `MODES=auto,raster,ray` to test normal selection and both explicit modes. Set `SITE='https://eo2.lesroy.net/?bench=1'` to wait for hybrid timing as well. Set `CHROMIUM` for a different executable. The harness prints individual samples and medians. It never submits an RSVP.
+
+The HTML preloads the scene module, its page dependencies and the sign font. Only the poster for the current sky and viewport should load. On deployment verify that public scripts revalidate with ETags, images and fonts use the lifetimes in `public/_headers`, and admin responses remain private and uncached.

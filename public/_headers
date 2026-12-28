@@ -6,3 +6,15 @@
   X-Frame-Options: DENY
   Cache-Control: private, no-store
   X-Robots-Tag: noindex
+/lilita.woff2
+  Cache-Control: public, max-age=86400
+/nunito.woff2
+  Cache-Control: public, max-age=86400
+/clouds.webp
+  Cache-Control: public, max-age=3600
+/railway*.webp
+  Cache-Control: public, max-age=3600
+/bay*.svg
+  Cache-Control: public, max-age=3600
+/stars.svg
+  Cache-Control: public, max-age=3600

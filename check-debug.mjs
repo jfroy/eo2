@@ -36,7 +36,7 @@ try {
     await page.evaluate(() =>
       performance
         .getEntriesByType("resource")
-        .some((r) => r.name.endsWith("/debug.js")),
+        .some((r) => /\/(debug|bench)\.js$/.test(r.name)),
     ),
     false,
   );
@@ -107,6 +107,9 @@ try {
   await page.reload();
   await play.waitFor();
   assert.equal(await toggle.count(), 0);
+  await page.waitForFunction(() =>
+    document.querySelector('[data-key="mode"]')?.textContent.includes("Hybrid"),
+  );
   assert.equal(await field("selection"), "Auto · adaptive");
   assert.match(await field("mode"), /Hybrid/);
   await play.click();
@@ -119,10 +122,42 @@ try {
   assert.equal(await field("rays"), "Off");
   assert.ok(Number(await field("calls")) > 0);
   console.log("Auto hybrid, software exclusion and live fallback passed");
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto(origin + "/?bench=1");
+  const bench = page.locator("#launch-test");
+  const metric = (name) =>
+    bench.locator("tr").filter({ hasText: name }).locator("td");
+  await bench.waitFor();
+  assert.equal(await metric("Start").nth(1).innerText(), "Raster");
+  assert.equal(await metric("Renderer").nth(1).innerText(), "Hybrid");
+  const elapsed = await metric("First 3D frame").nth(1).innerText();
+  assert.ok(
+    Number(elapsed) > 0 &&
+      Number(elapsed) <=
+        Number(await metric("First hybrid").nth(1).innerText()),
+  );
+  await Promise.all([
+    page.waitForEvent("load"),
+    bench.locator(".reload").click(),
+  ]);
+  await bench.waitFor();
+  assert.equal(await metric("First 3D frame").nth(1).innerText(), elapsed);
+  assert.ok(Number(await metric("First 3D frame").nth(2).innerText()) > 0);
+  assert.ok(await bench.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await bench.locator(".copy").click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(copied, /First 3D frame/);
+  assert.doesNotMatch(copied, /https?:|@|#invite|#rsvp/);
+  if (process.env.BENCH_PREVIEW)
+    await page.screenshot({ path: process.env.BENCH_PREVIEW });
+  console.log(
+    "First frame, hybrid upgrade, reload comparison and clipboard passed",
+  );
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
-  await page.reload();
+  await page.goto(origin + "/?debug=1");
   await page.waitForFunction(
     () => document.querySelector('[data-key="fps"]')?.textContent === "Still",
   );
