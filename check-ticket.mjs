@@ -133,6 +133,13 @@ try {
   assert.equal(await site.inputValue("[name=kids]"), "1");
   assert.equal(await site.evaluate(() => window.scrollY), 0);
   assert.equal(new URL(site.url()).hash, "");
+  const rsvp = site.getByRole("link", { name: "RSVP now", exact: true });
+  await rsvp.click();
+  await site.waitForFunction(() => {
+    const form = document.querySelector("form");
+    return form.getBoundingClientRect().top < innerHeight / 2;
+  });
+  assert.equal(new URL(site.url()).hash, "#rsvp");
   await site.fill("[name=phone]", "415-555-0123");
   await site.goto(url);
   await site

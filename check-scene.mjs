@@ -27,7 +27,19 @@ try {
   await page.goto(site);
   assert.equal(await page.evaluate(() => window.startupScheme), "light dark");
   const button = page.locator(".appearance .playback");
+  const rsvp = page.locator('a[href="#rsvp"]');
+  const cueRunning = () =>
+    rsvp.evaluate((link) =>
+      link
+        .getAnimations({ subtree: true })
+        .some((a) => a.playState === "running"),
+    );
   await button.waitFor();
+  assert.equal(
+    await cueRunning(),
+    false,
+    "Respect reduced motion on the RSVP link",
+  );
   assert.equal(await button.getAttribute("aria-label"), "Play animation");
   assert.ok(await button.locator(".play-icon").isVisible());
   assert.ok(await button.locator(".pause-icon").isHidden());
@@ -286,6 +298,10 @@ try {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.waitForSelector('button[aria-label="Pause animation"]');
+  assert.ok(await cueRunning(), "Animate the RSVP cue at night");
+  await button.click();
+  assert.equal(await cueRunning(), false, "Pause the RSVP cue with the train");
+  await button.click();
   const phoneBay = await breeze();
   await select("light");
   await page.waitForFunction(() => {
@@ -306,13 +322,14 @@ try {
     "Fog, tower lights, bay ripples and sailboat motion passed on desktop and phone",
   );
   await verify("light", false, 0);
+  assert.ok(await cueRunning(), "Animate the RSVP cue by day");
   await select("dark");
   await page.waitForFunction(
     () => document.documentElement.style.getPropertyValue("--night") === "1",
   );
   await verify("dark", true, 1);
   console.log("Sunrise, sunset, twinkling stars and bridge beacons passed");
-  await page.locator('a[href="#rsvp"]').click();
+  await rsvp.click();
   assert.ok(await page.locator("form").isVisible());
   assert.deepEqual(errors, []);
   const fallback = await browser.newPage({

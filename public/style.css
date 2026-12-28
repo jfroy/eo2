@@ -116,8 +116,97 @@ b {
   background: #d83720;
   transform: translateY(-2px);
 }
-.button span {
-  margin-left: 7px;
+.rsvp-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  vertical-align: top;
+  box-shadow:
+    0 6px #af2a1a,
+    0 0 0 3px #fff7d8,
+    0 6px 0 3px #fff7d8,
+    0 4px 22px 4px rgb(255 187 52 / calc(0.12 + 0.33 * var(--night)));
+  transition:
+    background-color 0.18s,
+    transform 0.18s;
+}
+.rsvp-link:focus-visible {
+  outline: 3px solid #175eb9;
+  outline-offset: 10px;
+}
+.rsvp-link svg {
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rsvp-link .arrow {
+  width: 0.75em;
+  stroke: currentColor;
+  stroke-width: 3.6;
+}
+.rsvp-link .rays {
+  position: absolute;
+  right: calc(100% + 0.45em);
+  top: calc(50% + 2px);
+  width: 1em;
+  translate: 0 -50%;
+  stroke: color-mix(in srgb, #ffb20d, #ffe57a calc(100% * var(--night)));
+  stroke-width: 6;
+  filter: drop-shadow(0 1.5px 0 #bc531a);
+}
+.rsvp-link .rays:last-child {
+  right: auto;
+  left: calc(100% + 0.45em);
+  scale: -1 1;
+}
+/* Keep the hit area still. The arrow dips as the two gold accents spread. */
+@media (prefers-reduced-motion: no-preference) {
+  header:not(.paused) .rsvp-link .arrow {
+    animation: point-down 5.4s 1.25s ease-in-out infinite;
+  }
+  header:not(.paused) .rsvp-link .rays {
+    animation: toot 5.4s 1.25s ease-in-out infinite;
+  }
+}
+@keyframes point-down {
+  0%,
+  18%,
+  100% {
+    transform: none;
+  }
+  4% {
+    transform: translateY(-0.13em);
+  }
+  8% {
+    transform: translateY(0.22em);
+  }
+  12% {
+    transform: translateY(-0.06em);
+  }
+  15% {
+    transform: translateY(0.1em);
+  }
+}
+@keyframes toot {
+  0%,
+  18%,
+  100% {
+    transform: none;
+  }
+  4% {
+    transform: scale(0.84);
+  }
+  8% {
+    transform: translateX(-0.26em) scale(1.25);
+  }
+  12% {
+    transform: scale(0.96);
+  }
+  15% {
+    transform: translateX(-0.12em) scale(1.1);
+  }
 }
 .bunting {
   position: absolute;
