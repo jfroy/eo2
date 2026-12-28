@@ -989,6 +989,7 @@ footer {
 .invite-who small {
   display: block;
 }
+.correct-address,
 .remove-draft {
   border: 0;
   color: var(--red);
@@ -996,15 +997,23 @@ footer {
   padding: 6px 9px;
   min-height: 34px;
 }
-.badge[data-state="draft"] {
+.correct-address {
+  color: var(--blue);
+}
+.badge:is([data-state="draft"], [data-state="unconfirmed"]) {
   background: var(--soft);
   color: var(--muted);
 }
-.badge:is([data-state="queued"], [data-state="sending"]) {
+.badge:is(
+  [data-state="queued"],
+  [data-state="sending"],
+  [data-state="awaiting"],
+  [data-state="deferred"]
+) {
   background: #fff0bd;
   color: #784407;
 }
-.badge:is([data-state="check"], [data-state="no"]) {
+.badge:is([data-state="check"], [data-state="no"], [data-state="failed"]) {
   background: #ffebe4;
   color: #a33520;
 }
@@ -1103,5 +1112,14 @@ footer {
   }
   #send-review iframe {
     height: 520px;
+  }
+}
+
+@media (max-width: 360px) {
+  #invite-list li:has(.correct-address) .badge {
+    grid-column: 1 / 3;
+  }
+  .correct-address {
+    padding-inline: 0;
   }
 }

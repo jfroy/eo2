@@ -288,10 +288,10 @@
             Review &amp; send
           </button>
         </div>
+        <p class="issue" id="failed-mail" role="status" hidden></p>
         <p class="issue" id="check-mail" hidden>
-          Sending stopped because a delivery couldn’t be confirmed. Check
-          Cloudflare Email Sending activity. Unsent invitations returned to
-          drafts.
+          Sending stopped. Check Cloudflare Email Sending activity. Unsent
+          invitations returned to drafts.
         </p>
         <label id="all-drafts" hidden
           ><input type="checkbox" id="select-all" /><span
@@ -312,6 +312,10 @@
     <dialog id="invite-editor" aria-labelledby="guest-heading">
       <form id="add-invite">
         <h2 id="guest-heading">Add guest</h2>
+        <p id="correction-note" hidden>
+          Enter a different address to create a new draft. The failed attempt
+          will stay on the list.
+        </p>
         <label
           >Email<input
             type="email"

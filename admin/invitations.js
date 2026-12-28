@@ -13,7 +13,7 @@ const stale = {
 export async function listInvitations(db) {
   const { results } = await db
     .prepare(
-      `SELECT i.id,i.email,i.name,i.state,i.sent_at,i.attempted_at,r.going
+      `SELECT i.id,i.email,i.name,i.state,i.sent_at,i.attempted_at,i.delivery_status,r.going
  FROM invitations i LEFT JOIN rsvps r ON i.email=r.email
  ORDER BY i.queued_at IS NOT NULL,i.queued_at,i.id`,
     )
@@ -218,13 +218,19 @@ export async function deliverInvitation(env) {
     .bind(dailyLimit)
     .first();
   if (!row) return;
+  let receipt;
   try {
     const token = env.RSVP_LINK_KEY
       ? await sealReply(env.RSVP_LINK_KEY, { email: row.email, name: row.name })
       : null;
-    await env.EMAIL.send(invitationEmail(row, token));
-  } catch {
-    await stopBatch(db, row.id);
+    receipt = await env.EMAIL.send(invitationEmail(row, token));
+  } catch (error) {
+    const rejected = [
+      "E_RECIPIENT_SUPPRESSED",
+      "E_RECIPIENT_NOT_ALLOWED",
+      "E_RECIPIENT_PLAN_RESTRICTED",
+    ].includes(error?.code);
+    await stopBatch(db, row.id, rejected);
     console.error(
       "Invitation delivery stopped. Check email provider activity before continuing.",
     );
@@ -232,20 +238,78 @@ export async function deliverInvitation(env) {
   }
   await db
     .prepare(
-      "UPDATE invitations SET state='sent',sent_at=unixepoch() WHERE id=? AND state='sending'",
+      "UPDATE invitations SET state='sent',sent_at=unixepoch(),message_id=? WHERE id=? AND state='sending'",
     )
-    .bind(row.id)
+    .bind(messageId(receipt?.messageId), row.id)
     .run();
 }
 
 // An interrupted send may have succeeded. Never silently retry or continue
 // sending after an unexpected provider error.
-async function stopBatch(db, id) {
+async function stopBatch(db, id, rejected = false) {
   await db
     .prepare(
-      `UPDATE invitations SET state=CASE WHEN id=? THEN 'check' ELSE 'draft' END,queued_at=NULL
+      `UPDATE invitations SET state=CASE WHEN id=? THEN 'check' ELSE 'draft' END,queued_at=NULL,
+ delivery_status=CASE WHEN id=? THEN ? END
  WHERE (id=? AND state='sending') OR state='queued'`,
     )
-    .bind(id, id)
+    .bind(id, id, rejected ? "failed" : null, id)
     .run();
+}
+
+function messageId(value) {
+  return typeof value === "string"
+    ? value.trim().replace(/^<|>$/g, "") || null
+    : null;
+}
+
+const outcomes = new Map([
+  ["cf.email.sending.message.deferred", "deferred"],
+  ["cf.email.sending.message.delivered", "delivered"],
+  ["cf.email.sending.message.bounced", "failed"],
+  ["cf.email.sending.message.failed", "failed"],
+  ["cf.email.sending.message.rejected", "failed"],
+]);
+
+// The subscription covers the sending domain, including unrelated mail and
+// RSVP confirmations. Never infer delivery from the address alone.
+export async function trackDeliveries(batch, env) {
+  if (batch.queue !== "eo2-invitation-delivery") return;
+  for (const message of batch.messages) {
+    const { source, type, payload } = message.body ?? {};
+    const status = outcomes.get(type);
+    const id = messageId(payload?.messageId);
+    if (
+      !status ||
+      !id ||
+      source?.type !== "email.sending" ||
+      source.domain !== "lesroy.net" ||
+      payload.sender !== "parents@lesroy.net" ||
+      typeof payload.recipient !== "string"
+    )
+      continue;
+    const email = payload.recipient.trim().toLowerCase();
+    const row = await env.DB.prepare(
+      "SELECT state,message_id FROM invitations WHERE email=?",
+    )
+      .bind(email)
+      .first();
+    if (row?.state === "sending") {
+      // A fast delivery can beat the write of the send receipt. Retry only
+      // this notification, never the invitation itself.
+      message.retry({ delaySeconds: 15 });
+      continue;
+    }
+    if (row?.message_id !== id) continue;
+    // Queue events can arrive twice or out of order. A late bounce supersedes
+    // acceptance, and a deferral cannot overwrite either final outcome.
+    await env.DB.prepare(
+      `UPDATE invitations SET delivery_status=?
+      WHERE state='sent' AND email=? AND message_id=?
+      AND (delivery_status IS NULL OR (delivery_status='deferred' AND ?!='deferred')
+           OR (delivery_status='delivered' AND ?='failed'))`,
+    )
+      .bind(status, email, id, status, status)
+      .run();
+  }
 }

@@ -1,6 +1,26 @@
 const $ = (s) => document.querySelector(s);
 const label = (g) => (g.name ? g.name + " · " + g.email : g.email);
 const amount = (n) => n + (n === 1 ? " invitation" : " invitations");
+function deliveryState(g) {
+  if (g.delivery_status === "failed" || g.delivery_status === "delivered")
+    return g.delivery_status;
+  if (g.state !== "sent") return g.state;
+  if (Date.now() - g.sent_at * 1000 >= 86400000) return "unconfirmed";
+  return g.delivery_status || "awaiting";
+}
+const statuses = {
+  draft: "Draft",
+  queued: "Queued",
+  sending: "Sending",
+  awaiting: "Awaiting delivery",
+  deferred: "Retrying",
+  unconfirmed: "Unconfirmed",
+  failed: "Failed to deliver",
+  delivered: "Delivered",
+  check: "Check send",
+};
+const pending = (g) =>
+  ["queued", "sending", "awaiting", "deferred"].includes(deliveryState(g));
 const item = (tag, text, cls = "") => {
   const node = document.createElement(tag);
   node.className = cls;
@@ -60,24 +80,26 @@ export function setupInvitations({
     who.append(item("strong", g.name || g.email));
     if (g.name) who.append(item("span", g.email));
     li.append(who);
-    const status = g.going
-      ? g.going === "yes"
-        ? "Attending"
-        : "Declined"
-      : {
-          draft: "Draft",
-          queued: "Queued",
-          sending: "Sending",
-          sent: "Sent",
-          check: "Check send",
-        }[g.state];
-    const badge = item("span", status, "badge");
-    badge.dataset.state = g.going || g.state;
+    const state = deliveryState(g);
+    const reply = g.going && (g.going === "yes" ? "Attending" : "Declined");
+    const showReply = reply && state !== "failed";
+    const badge = item("span", showReply || statuses[state], "badge");
+    badge.dataset.state = showReply ? g.going : state;
     li.append(badge);
+    if (reply && !showReply) who.append(item("small", reply));
     if (g.sent_at)
       who.append(
-        item("small", "Sent " + formatDate.format(g.sent_at * 1000) + " PT"),
+        item(
+          "small",
+          "Submitted " + formatDate.format(g.sent_at * 1000) + " PT",
+        ),
       );
+    if (state === "failed" && !reply) {
+      const correct = item("button", "Correct address", "correct-address");
+      correct.setAttribute("aria-label", "Correct address for " + g.email);
+      correct.onclick = () => editDraft(g);
+      li.append(correct);
+    }
     if (draft) {
       const remove = item("button", "Remove", "remove-draft");
       remove.setAttribute("aria-label", "Remove draft for " + g.email);
@@ -99,10 +121,13 @@ export function setupInvitations({
     rows = data.invitations;
     remaining = data.remaining;
     const ready = drafts();
-    const pending = rows.filter((g) =>
-      ["queued", "sending"].includes(g.state),
+    const delivered = rows.filter(
+      (g) => g.delivery_status === "delivered",
     ).length;
-    const sent = rows.filter((g) => g.sent_at).length;
+    const failed = rows.filter((g) => g.delivery_status === "failed").length;
+    const uncertain = rows.filter((g) =>
+      ["check", "unconfirmed"].includes(deliveryState(g)),
+    ).length;
     for (const id of selected)
       if (!ready.some((g) => g.id === id)) selected.delete(id);
     $("#invite-count").textContent = rows.length;
@@ -115,14 +140,24 @@ export function setupInvitations({
     $("#stop-queue").hidden =
       !parent() || !rows.some((g) => g.state === "queued");
     $("#check-mail").hidden = !rows.some((g) => g.state === "check");
+    const warning = $("#failed-mail");
+    warning.hidden = !failed;
+    warning.textContent = failed
+      ? amount(failed) +
+        " failed to deliver. " +
+        (failed === 1
+          ? "Check the address below."
+          : "Check the addresses below.")
+      : "";
     review.hidden = !parent();
     $("#delivery-counts").textContent =
       ready.length +
       (ready.length === 1 ? " draft · " : " drafts · ") +
-      pending +
+      rows.filter(pending).length +
       " pending · " +
-      sent +
-      " sent";
+      delivered +
+      " delivered" +
+      (uncertain ? " · " + uncertain + " unconfirmed" : "");
     $("#allowance").textContent = parent()
       ? "At most one per minute · " +
         remaining +
@@ -152,11 +187,7 @@ export function setupInvitations({
   $("#show-rsvps").onclick = () => switchView(false);
   $("#invite-refresh").onclick = () => run(refresh);
   setInterval(() => {
-    if (
-      !panel.hidden &&
-      idle() &&
-      rows.some((g) => ["queued", "sending"].includes(g.state))
-    )
+    if (!panel.hidden && !document.hidden && idle() && rows.some(pending))
       run(refresh);
   }, 30000);
   all.onchange = () => {
@@ -165,10 +196,18 @@ export function setupInvitations({
       for (const g of drafts().slice(0, remaining)) selected.add(g.id);
     render();
   };
-  $("#invite-add").onclick = () => {
-    $("#add-invite").reset();
+  function editDraft(guest) {
+    const form = $("#add-invite");
+    form.reset();
+    $("#guest-heading").textContent = guest ? "Correct address" : "Add guest";
+    $("#correction-note").hidden = !guest;
+    if (guest) {
+      form.elements.email.value = guest.email;
+      form.elements.name.value = guest.name;
+    }
     $("#invite-editor").showModal();
-  };
+  }
+  $("#invite-add").onclick = () => editDraft();
   $("#add-invite").onsubmit = (e) => {
     e.preventDefault();
     change(

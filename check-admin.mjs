@@ -251,6 +251,43 @@ try {
   page.once("dialog", (d) => d.accept());
   await click("#stop-queue");
   await page.getByText("3 returned to drafts.").waitFor();
+  await DB.prepare(
+    `UPDATE invitations SET state='sent',sent_at=unixepoch(),
+    delivery_status=CASE email WHEN 'alex@example.org' THEN 'failed'
+    WHEN 'jo@example.org' THEN 'delivered' END`,
+  ).run();
+  await click("#invite-refresh");
+  await page.getByText("Failed to deliver", { exact: true }).waitFor();
+  await page.getByText("Delivered", { exact: true }).waitFor();
+  await page.getByText("Awaiting delivery", { exact: true }).waitFor();
+  assert.match(await page.textContent("#failed-mail"), /1 invitation failed/);
+  for (const width of [1280, 393, 320]) {
+    await page.setViewportSize({ width, height: 940 });
+    await page.emulateMedia({ colorScheme: width === 393 ? "dark" : "light" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await snap("delivery-" + width);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
+  await click(".correct-address");
+  assert.equal(
+    await page.inputValue("#add-invite [name=email]"),
+    "alex@example.org",
+  );
+  await page.fill("#add-invite [name=email]", "corrected@example.org");
+  await click("#add-invite .primary");
+  await page.getByText("Draft saved. No email sent.").waitFor();
+  assert.equal(
+    await page.locator('#invite-list [data-state="failed"]').count(),
+    1,
+  );
+  assert.equal(
+    await page.locator('#invite-list [data-state="draft"]').count(),
+    1,
+  );
+  await page.setViewportSize({ width: 1280, height: 960 });
   await click("#show-rsvps");
   await page.locator("#refresh:enabled").waitFor();
   console.log(

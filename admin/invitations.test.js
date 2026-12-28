@@ -183,3 +183,77 @@ test("No repeated delivery or continued sending after provider errors or interru
   assert.equal((await list()).filter((g) => g.state === "check").length, 2);
   assert.equal((await list()).filter((g) => g.state === "draft").length, 2);
 });
+
+test("Delivery notifications are matched to a receipt, tolerate races and never resend", async (t) => {
+  const { env, run, list, tick, add, advance } = await fixture(t);
+  const ids = await add(3);
+  await run({ action: "queue", ids });
+  const status = async () => (await list()).map((r) => r.delivery_status);
+  let retries = 0,
+    attempts = 0;
+  const event = (type, index = 0, overrides = {}) => ({
+    body: {
+      source: { type: "email.sending", domain: "lesroy.net" },
+      type: "cf.email.sending.message." + type,
+      payload: {
+        messageId: "invite" + index + "@lesroy.net",
+        sender: "parents@lesroy.net",
+        recipient: "USER" + index + "@example.org",
+        ...overrides,
+      },
+    },
+    retry(options) {
+      assert.equal(options.delaySeconds, 15);
+      retries++;
+    },
+  });
+  const notify = (...messages) =>
+    worker.queue({ queue: "eo2-invitation-delivery", messages }, env);
+  env.EMAIL.send = async () => {
+    if (!attempts) await notify(event("deferred"));
+    return { messageId: "<invite" + attempts++ + "@lesroy.net>" };
+  };
+  for (const id of ids) {
+    await tick();
+    advance();
+  }
+  assert.equal(retries, 1);
+  assert.equal("message_id" in (await list())[0], false);
+  await notify(
+    { body: null },
+    event("unknown"),
+    event("failed", 0, { messageId: "reply@lesroy.net" }),
+    event("failed", 0, { recipient: "user1@example.org" }),
+    event("failed", 0, { sender: "another@lesroy.net" }),
+  );
+  assert.deepEqual(await status(), [null, null, null]);
+  await notify(event("deferred"), event("failed", 1), event("rejected", 2));
+  assert.deepEqual(await status(), ["deferred", "failed", "failed"]);
+  await notify(event("delivered"), event("delivered"), event("deferred"));
+  assert.deepEqual(await status(), ["delivered", "failed", "failed"]);
+  await notify(event("bounced"), event("delivered"), event("deferred"));
+  assert.deepEqual(await status(), ["failed", "failed", "failed"]);
+  assert.ok((await run({ action: "queue", ids })).error);
+  assert.equal((await run()).remaining, 37);
+  await tick();
+  assert.equal(attempts, 3);
+});
+
+test("Suppressed recipient is marked failed and the remaining batch returns to drafts", async (t) => {
+  const { env, run, list, tick, add } = await fixture(t);
+  await run({ action: "queue", ids: await add(2) });
+  t.mock.method(console, "error", () => {});
+  env.EMAIL.send = async () => {
+    throw Object.assign(Error("Suppressed"), {
+      code: "E_RECIPIENT_SUPPRESSED",
+    });
+  };
+  await tick();
+  assert.deepEqual(
+    (await list()).map((r) => [r.state, r.delivery_status]),
+    [
+      ["check", "failed"],
+      ["draft", null],
+    ],
+  );
+});

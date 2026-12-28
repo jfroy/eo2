@@ -1,12 +1,13 @@
 import { validateGuest } from "./guest.js";
 import { serveAdmin } from "./admin/api.js";
 import { confirmation, openReply, sealReply } from "./email.js";
-import { deliverInvitation } from "./admin/invitations.js";
+import { deliverInvitation, trackDeliveries } from "./admin/invitations.js";
 
 export { confirmation };
 
 const reply = (message, status = 200) => Response.json({ message }, { status });
 export default {
+  queue: trackDeliveries,
   async scheduled(event, env) {
     await deliverInvitation(env);
   },
