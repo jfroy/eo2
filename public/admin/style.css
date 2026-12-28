@@ -912,3 +912,196 @@ footer {
     font-size: 40px;
   }
 }
+
+/* Guest list sections and invitation delivery */
+.views {
+  display: flex;
+  gap: 5px;
+  width: fit-content;
+  padding: 4px;
+  margin-top: 26px;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 30px;
+}
+.views button {
+  border: 0;
+  background: transparent;
+}
+.views button[aria-pressed="true"] {
+  background: var(--sun);
+  color: #153859;
+}
+#responses,
+#invitations {
+  margin-top: 16px;
+}
+.delivery,
+#all-drafts,
+#invite-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 28px;
+  border-block-start: 1px solid var(--edge);
+}
+.delivery {
+  margin-top: 20px;
+  background: var(--soft);
+  flex-wrap: wrap;
+}
+.delivery div {
+  margin-right: auto;
+}
+.delivery p,
+.invite-who span,
+.invite-who small,
+#invite-empty p {
+  color: var(--muted);
+}
+.delivery p {
+  font-size: 14px;
+}
+#all-drafts {
+  font-weight: 850;
+  cursor: pointer;
+}
+#invitations input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  flex: none;
+  cursor: pointer;
+  accent-color: #1176af;
+}
+#invite-list,
+.recipients {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.invite-who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.invite-who span,
+.invite-who small {
+  display: block;
+}
+.remove-draft {
+  border: 0;
+  color: var(--red);
+  font-size: 14px;
+  padding: 6px 9px;
+  min-height: 34px;
+}
+.badge[data-state="draft"] {
+  background: var(--soft);
+  color: var(--muted);
+}
+.badge:is([data-state="queued"], [data-state="sending"]) {
+  background: #fff0bd;
+  color: #784407;
+}
+.badge:is([data-state="check"], [data-state="no"]) {
+  background: #ffebe4;
+  color: #a33520;
+}
+.issue {
+  color: var(--red);
+  padding: 14px 28px;
+}
+#invite-empty {
+  text-align: center;
+  padding: 36px 20px 50px;
+}
+#invite-empty svg {
+  width: 60px;
+  height: 60px;
+  color: var(--blue);
+  margin: auto;
+}
+#invite-empty p {
+  max-width: 400px;
+  margin: 8px auto 0;
+}
+#send-review {
+  width: min(660px, 95%);
+}
+#send-review summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 900;
+}
+#send-review iframe {
+  border: 0;
+  border-radius: 14px;
+  width: 100%;
+  height: min(720px, 68vh);
+  margin-top: 10px;
+}
+.recipients:not(:empty) {
+  max-height: 22vh;
+  overflow: auto;
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 6px 14px;
+  margin: 10px 0 18px;
+}
+.recipients li {
+  overflow-wrap: anywhere;
+  padding: 6px 0;
+}
+.recipients li + li {
+  border-top: 1px solid var(--edge);
+}
+@media (max-width: 740px) {
+  .views {
+    width: 100%;
+    margin-top: 18px;
+  }
+  .views button {
+    flex: 1;
+    font-size: 14px;
+    padding-inline: 6px;
+  }
+  #invitations .bar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  #invitations .actions {
+    width: 100%;
+  }
+  #all-drafts,
+  .delivery,
+  #invite-list li,
+  .issue {
+    padding: 14px 16px;
+  }
+  #invite-list li {
+    display: grid;
+    grid-template-columns: 19px 1fr auto;
+    gap: 6px 12px;
+  }
+  .invite-who {
+    grid-column: 2/-1;
+  }
+  .badge[data-state] {
+    grid-column: 2;
+    justify-self: start;
+  }
+  #review-send {
+    flex: 1;
+  }
+  .delivery div {
+    width: 100%;
+  }
+  .delivery button {
+    font-size: 14px;
+    padding-inline: 11px;
+  }
+  #send-review iframe {
+    height: 520px;
+  }
+}

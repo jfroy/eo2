@@ -1,8 +1,15 @@
+export function guestEmail(value) {
+  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return email.length <= 254 &&
+    /^[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email)
+    ? email
+    : "";
+}
+
 // Use the same RSVP rules for the invitation, host edits and CSV imports.
 export function validateGuest(data) {
   const name = typeof data?.name === "string" ? data.name.trim() : "";
-  const email =
-    typeof data?.email === "string" ? data.email.trim().toLowerCase() : "";
+  const email = guestEmail(data?.email);
   const phone = typeof data?.phone === "string" ? data.phone.trim() : "";
   if (
     (data?.phone != null && typeof data.phone !== "string") ||
@@ -18,8 +25,7 @@ export function validateGuest(data) {
   if (
     !name ||
     name.length > 90 ||
-    email.length > 254 ||
-    !/^[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) ||
+    !email ||
     !["yes", "no"].includes(going) ||
     (going === "yes" &&
       (!Number.isInteger(adults) ||

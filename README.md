@@ -11,7 +11,7 @@ Local D1 persists under .wrangler. Cloudflare Email Sending is simulated locally
 1. The invitation uses the full March 20 reservation window. Adjust public/party.js if guest hours differ.
 2. For CLI deployments run `npx wrangler login` with access to lesroy.net. The production database is already configured.
 3. Run `npx wrangler d1 migrations apply DB --remote`.
-4. Cloudflare Email Sending is configured for parents@lesroy.net. Keep the sender binding in sync with worker.js.
+4. Cloudflare Email Sending is configured for parents@lesroy.net. Keep the sender binding in sync with email.js.
 5. Production uses the Worker secret `RSVP_LINK_KEY` for email links. Preserve it on redeploy. For a new environment only, generate a new 32-byte key with `openssl rand -base64 32 | npx wrangler secret put RSVP_LINK_KEY`. For local email links use a separate base64-encoded 32-byte key in `.dev.vars`. Without a key the email uses the ordinary form link.
 6. Run `npx wrangler deploy` for eo2.lesroy.net. Test a yes and a decline with your own address and check the inbox before sharing.
 
@@ -26,6 +26,18 @@ Apply `migrations/0003_host_passkeys.sql` before deploying. Passkeys are scoped 
 CSV imports accept up to 500 replies and 256 KB per file. Use the template or an export with columns `name,email,going,adults,kids` and optional `phone,updated_at`. Use yes or no for going. Email matches an existing reply, a blank phone clears it, omitting the phone column keeps it, and updated_at is ignored. Check the preview before applying. Rows absent from the CSV remain untouched. Exports include all replies and private contact information.
 
 Run `node check-admin.mjs` to test mobile and desktop in Chromium with virtual authenticators, simulated email delivery, fictional guests and an in-memory database. Playwright intercepts the production origin locally for this test. Local Wrangler serves the dashboard shell, but the sign-in API accepts only the production origin.
+
+## Birthday invitations
+
+Under **Invitations**, hosts can add an email and optional name or import a CSV of up to 100 recipients and 64 KB. Use `email,name`, `email`, or a plain list of addresses, one per line. Check the preview before saving drafts. Adding a draft leaves the attendance totals unchanged. Duplicate addresses and existing replies are skipped.
+
+Only a parent passkey can start delivery. Select drafts, choose **Review & send**, check the addresses and expand **Preview the email** to see the ticket. Confirm to queue one private message per address. The page can then be closed. A parent can return pending messages to drafts. An in-flight email cannot be recalled.
+
+Apply migration `0004_invitations.sql` and deploy the Worker with its once-per-minute cron trigger. The Worker checks for a matching RSVP again at dispatch, reserves at most one send every 60 seconds, and limits the sum of queued invitations and attempts in the last 24 hours to 40. Regular RSVP confirmations are separate. The private invitation link prefills name and email. It does not submit a reply.
+
+**Sent** means the email provider accepted the message. **Check send** means an error or an interrupted attempt stopped the queue. Inspect provider activity before resuming. The remaining queued messages return to drafts. The uncertain address is retained and blocked from repeat sends. If the provider confirms it was never delivered, contact that guest individually.
+
+Run `node check-ticket.mjs` to preview light and dark ticket emails and check the invitation link with a local Worker. Use `TICKET_PREVIEWS` to choose a screenshot directory.
 
 ## Guest list
 

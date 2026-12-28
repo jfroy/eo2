@@ -1,3 +1,4 @@
+import { setupInvitations } from "./invitations.js";
 import { date } from "/party.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -155,6 +156,7 @@ async function run(task) {
   } finally {
     for (const el of controls) el.disabled = false;
     busy = false;
+    invitations.sync();
   }
 }
 async function save(action, method, data, text) {
@@ -317,6 +319,16 @@ apply.onclick = () => {
 };
 csv.addEventListener("close", resetImport);
 let host;
+const invitations = setupInvitations({
+  request,
+  run,
+  message,
+  load,
+  formatDate,
+  parent: () => !!host?.owner,
+  idle: () =>
+    !busy && !document.hidden && !document.querySelector("dialog[open]"),
+});
 const feedback = $("#feedback");
 const token = new URLSearchParams(location.hash.slice(1)).get("setup");
 window.addEventListener("hashchange", () => {

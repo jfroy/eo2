@@ -164,8 +164,23 @@
           </div>
         </div>
       </section>
+      <div class="views" role="group" aria-label="Guest list view">
+        <button id="show-rsvps" aria-pressed="true" aria-controls="responses">
+          <svg><use href="#people" /></svg>RSVPs
+        </button>
+        <button
+          id="show-invites"
+          aria-pressed="false"
+          aria-controls="invitations"
+        >
+          <svg viewBox="0 0 24 24">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="m3 6 9 7 9-7" /></svg
+          >Invitations
+        </button>
+      </div>
       <div id="notice" role="status"></div>
-      <section class="panel">
+      <section class="panel" id="responses">
         <div class="bar">
           <h2>RSVPs <span id="count"></span></h2>
           <button
@@ -243,7 +258,121 @@
           <p></p>
         </div>
       </section>
+      <section class="panel" id="invitations" hidden>
+        <div class="bar">
+          <h2>Invitations <span id="invite-count"></span></h2>
+          <button
+            class="icon"
+            id="invite-refresh"
+            aria-label="Refresh invitations"
+            title="Refresh invitations"
+          >
+            <svg><use href="#reload" /></svg>
+          </button>
+          <div class="actions">
+            <button id="invite-import">
+              <svg><use href="#upload" /></svg>Import<span> CSV</span>
+            </button>
+            <button id="invite-add">
+              <svg><use href="#plus" /></svg>Add guest
+            </button>
+          </div>
+        </div>
+        <div class="delivery">
+          <div>
+            <strong id="delivery-counts"></strong>
+            <p id="allowance"></p>
+          </div>
+          <button id="stop-queue" hidden>Cancel queue</button>
+          <button class="primary" id="review-send" disabled>
+            Review &amp; send
+          </button>
+        </div>
+        <p class="issue" id="check-mail" hidden>
+          Sending stopped because a delivery couldn’t be confirmed. Check
+          Cloudflare Email Sending activity. Unsent invitations returned to
+          drafts.
+        </p>
+        <label id="all-drafts" hidden
+          ><input type="checkbox" id="select-all" /><span
+            >Select all drafts</span
+          ></label
+        >
+        <ul id="invite-list"></ul>
+        <div id="invite-empty">
+          <svg><use href="#train" /></svg>
+          <h3>Who’s coming aboard?</h3>
+          <p>
+            Add an email or import a CSV to start your invitation list. Nothing
+            sends until a parent confirms.
+          </p>
+        </div>
+      </section>
     </main>
+    <dialog id="invite-editor" aria-labelledby="guest-heading">
+      <form id="add-invite">
+        <h2 id="guest-heading">Add guest</h2>
+        <label
+          >Email<input
+            type="email"
+            name="email"
+            required
+            maxlength="254"
+            autocomplete="off"
+        /></label>
+        <label
+          >Name (optional)<input name="name" maxlength="90" autocomplete="off"
+        /></label>
+        <p>
+          Save a draft invitation. This won’t send an email or record an RSVP.
+        </p>
+        <div class="error" role="alert"></div>
+        <footer>
+          <button data-close type="button">Cancel</button
+          ><button class="primary">Save draft</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="invite-csv" aria-labelledby="invite-csv-title">
+      <h2 id="invite-csv-title">Import guests</h2>
+      <p>
+        Choose up to 100 addresses in a CSV with an
+        <strong>email</strong> column and optional <strong>name</strong> column,
+        or one email per line. Duplicates and guests who already replied are
+        skipped.
+      </p>
+      <a class="link" download="eo-invitations.csv" id="invite-template"
+        >Download CSV template</a
+      >
+      <label
+        >CSV file<input type="file" id="invite-file" accept=".csv,text/csv"
+      /></label>
+      <div id="import-summary" role="status"></div>
+      <ul class="recipients" id="import-names"></ul>
+      <div class="error" role="alert"></div>
+      <footer>
+        <button data-close>Cancel</button
+        ><button class="primary" id="invite-apply" disabled>Add drafts</button>
+      </footer>
+    </dialog>
+    <dialog id="send-review" aria-labelledby="review-title">
+      <h2 id="review-title">Review invitations</h2>
+      <p id="send-summary"></p>
+      <ul class="recipients" id="send-names"></ul>
+      <details>
+        <summary>Preview the email</summary>
+        <iframe title="Invitation preview" sandbox="" tabindex="-1"></iframe>
+      </details>
+      <p>
+        Only invite people expecting to hear from you. We’ll skip anyone who
+        replies before their turn. You can close this page after confirming.
+      </p>
+      <div class="error" role="alert"></div>
+      <footer>
+        <button data-close autofocus>Back</button
+        ><button class="primary" id="send-confirm">Send invitations</button>
+      </footer>
+    </dialog>
     <dialog id="editor" aria-labelledby="edit-title">
       <form id="reply">
         <h2 id="edit-title">Add RSVP</h2>

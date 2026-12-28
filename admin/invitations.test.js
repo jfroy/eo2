@@ -1,0 +1,185 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { setup } from "./fixture.js";
+import worker from "../worker.js";
+import { openReply } from "../email.js";
+
+const origin = "https://eo2.lesroy.net";
+async function fixture(t) {
+  const { DB, session, handle, mail, close } = await setup();
+  t.after(close);
+  const owner = await session(),
+    helper = await session(false);
+  const env = {
+    DB,
+    EMAIL: { send: (m) => mail.push(m) },
+    RSVP_LINK_KEY: randomBytes(32).toString("base64"),
+  };
+  const api = (data, cookie = owner, site = origin, path = "") =>
+    handle(
+      new Request(origin + "/admin/api/invitations" + path, {
+        method: data ? "POST" : "GET",
+        headers: {
+          Cookie: cookie,
+          Origin: site,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      }),
+    );
+  const run = async (data, cookie) => (await api(data, cookie)).json();
+  const list = async () => (await run()).invitations;
+  const tick = () => worker.scheduled({}, env);
+  const advance = () =>
+    DB.prepare("UPDATE invitations SET attempted_at=attempted_at-61").run();
+  const add = async (n) => {
+    const csv =
+      "email\n" +
+      Array.from({ length: n }, (_, i) => "user" + i + "@example.org").join(
+        "\n",
+      );
+    const { guests } = await run({ action: "import", csv });
+    assert.equal(
+      (await run({ action: "import", csv, apply: guests })).added,
+      n,
+    );
+    return (await list()).map((g) => g.id);
+  };
+  return { DB, mail, env, api, run, helper, list, tick, advance, add };
+}
+
+test("Passkey gate, CSV review, duplicates and individual party tickets", async (t) => {
+  const { DB, mail, env, api, run, helper, list, tick, advance } =
+    await fixture(t);
+  assert.equal((await api(undefined, "")).status, 401);
+  assert.equal((await api(undefined, "", origin, "/preview")).status, 401);
+  assert.equal(
+    (await api({ action: "add" }, helper, "https://example.org")).status,
+    403,
+  );
+  assert.equal(
+    (await api({ action: "add", email: "JAY@example.org" }, helper)).status,
+    200,
+  );
+  assert.equal(
+    (await api({ action: "add", email: "jay@EXAMPLE.org" })).status,
+    400,
+  );
+  DB.prepare(
+    "INSERT INTO rsvps(email,name,going,adults,kids) VALUES('a@example.org','A','no',0,0)",
+  ).run();
+  for (const csv of [
+    "email\nbad",
+    "email\na@-test.org",
+    "name\nA",
+    "email,name\nb@example.org,D\nnot-an-email,E",
+  ]) {
+    assert.equal((await api({ action: "import", csv })).status, 400);
+  }
+  const csv =
+    'name,email\r\n"Alex, Jr.",alex@example.org\r\n,Alex@example.org\r\nA,a@example.org\r\n,Jay@example.org';
+  const preview = await run({ action: "import", csv });
+  assert.deepEqual(preview, {
+    guests: [{ name: "Alex, Jr.", email: "alex@example.org" }],
+    skipped: 3,
+  });
+  assert.equal((await list()).length, 1);
+  assert.equal(
+    (await run({ action: "import", csv, apply: preview.guests })).added,
+    1,
+  );
+  await tick();
+  assert.equal(mail.length, 0);
+  const ids = (await list()).map((r) => r.id);
+  assert.equal((await api({ action: "queue", ids }, helper)).status, 400);
+  assert.equal((await api({ action: "queue", ids: [1, 1] })).status, 400);
+  assert.equal((await run({ action: "queue", ids })).queued, 2);
+  assert.ok((await run({ action: "queue", ids })).error);
+  assert.equal(mail.length, 0);
+  await Promise.all([tick(), tick(), tick()]);
+  assert.equal(mail.length, 1);
+  await tick();
+  assert.equal(mail.length, 1);
+  const ticket = mail[0];
+  assert.deepEqual(ticket.to, ["jay@example.org"]);
+  assert.equal(ticket.from, "parents@lesroy.net");
+  assert.match(ticket.subject, /invited/);
+  assert.match(ticket.html, /The EO Express · Birthday invitation/);
+  assert.match(ticket.html, /View party &amp; RSVP/);
+  assert.doesNotMatch(
+    ticket.html + ticket.text,
+    /confirmed|Unable to attend|Update RSVP|alex@example.org/,
+  );
+  const token = ticket.text.split("#invite=")[1];
+  assert.ok(ticket.html.includes("#invite=" + token));
+  assert.deepEqual(await openReply(env.RSVP_LINK_KEY, token), {
+    email: "jay@example.org",
+    name: "",
+  });
+  assert.ok((await run({ action: "remove", id: ids[0] })).error);
+  DB.prepare(
+    "INSERT INTO rsvps(email,name,going,adults,kids) VALUES('alex@example.org','Alex','yes',1,1)",
+  ).run();
+  advance();
+  await tick();
+  assert.equal(mail.length, 1);
+  assert.equal(
+    (await list()).find((g) => g.email === "alex@example.org").going,
+    "yes",
+  );
+  assert.ok((await run({ action: "queue", ids: [ids[1]] })).error);
+});
+test("30 guests, rolling 24h limit, stale selections and queue cancellation", async (t) => {
+  const { DB, mail, run, tick, advance, add } = await fixture(t);
+  const ids = await add(42);
+  assert.equal(
+    (await run({ action: "queue", ids: ids.slice(0, 30) })).queued,
+    30,
+  );
+  assert.ok((await run({ action: "queue", ids: ids.slice(30) })).error);
+  for (let i = 0; i < 30; i++) {
+    await tick();
+    advance();
+  }
+  assert.equal(mail.length, 30);
+  assert.equal(new Set(mail.map((m) => m.to[0])).size, 30);
+  assert.equal((await run()).remaining, 10);
+  assert.equal(
+    (await run({ action: "queue", ids: ids.slice(30, 40) })).queued,
+    10,
+  );
+  assert.equal((await run({ action: "cancel" })).cancelled, 10);
+  assert.equal((await run({ action: "remove", id: ids[30] })).removed, true);
+  assert.ok((await run({ action: "queue", ids: ids.slice(30, 32) })).error);
+  await tick();
+  assert.equal(mail.length, 30);
+  DB.prepare("UPDATE invitations SET attempted_at=attempted_at-86400").run();
+  assert.equal((await run()).remaining, 40);
+});
+test("No repeated delivery or continued sending after provider errors or interrupted attempts", async (t) => {
+  const { DB, env, run, tick, advance, add, list } = await fixture(t);
+  const ids = await add(4);
+  await run({ action: "queue", ids });
+  let attempts = 0;
+  env.EMAIL.send = async () => {
+    attempts++;
+    throw Error("Provider unavailable");
+  };
+  t.mock.method(console, "error", () => {});
+  await tick();
+  advance();
+  await tick();
+  assert.equal(attempts, 1);
+  assert.equal((await list()).filter((g) => g.state === "draft").length, 3);
+  assert.equal((await list()).filter((g) => g.state === "check").length, 1);
+  assert.ok((await run({ action: "queue", ids })).error);
+  await run({ action: "queue", ids: ids.slice(1) });
+  DB.prepare(
+    "UPDATE invitations SET state='sending',attempted_at=unixepoch()-301 WHERE id=2",
+  ).run();
+  await tick();
+  assert.equal(attempts, 1);
+  assert.equal((await list()).filter((g) => g.state === "check").length, 2);
+  assert.equal((await list()).filter((g) => g.state === "draft").length, 2);
+});

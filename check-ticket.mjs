@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { confirmation } from "./worker.js";
+import { confirmation, invitationEmail, sealReply } from "./email.js";
+import worker from "./worker.js";
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
@@ -15,6 +16,9 @@ try {
     }),
   );
   for (const [theme, width, going] of [
+    ["light", 640, "invite"],
+    ["dark", 393, "invite"],
+    ["no-styles", 320, "invite"],
     ["light", 640, "yes"],
     ["dark", 640, "yes"],
     ["light", 393, "no"],
@@ -24,7 +28,8 @@ try {
     ["no-images", 320, "yes"],
     ["no-styles", 320, "yes"],
   ]) {
-    const { html, text } = confirmation(
+    const inviting = going === "invite";
+    const { html, text } = (inviting ? invitationEmail : confirmation)(
       {
         email: "preview@example.org",
         going,
@@ -49,7 +54,9 @@ try {
       await page.locator(".nameplate").innerText(),
       "The EO Express",
     );
-    const button = page.getByRole("link", { name: "Update RSVP →" });
+    const button = page.getByRole("link", {
+      name: inviting ? "View party & RSVP →" : "Update RSVP →",
+    });
     assert.equal(await button.getAttribute("href"), text.split("\n").at(-1));
     assert.ok((await button.boundingBox()).height >= 48);
     assert.equal(
@@ -78,10 +85,62 @@ try {
     if (process.env.TICKET_PREVIEWS)
       await page.screenshot({
         fullPage: true,
-        path: join(process.env.TICKET_PREVIEWS, `ticket-${theme}-${width}.png`),
+        path: join(
+          process.env.TICKET_PREVIEWS,
+          `ticket-${going}-${theme}-${width}.png`,
+        ),
       });
     console.log(theme, width, going, "passed");
   }
+  const guest = { name: "Jo Taylor", email: "jo@example.org" };
+  const env = {
+    RSVP_LINK_KEY: btoa("x".repeat(32)),
+    LIMIT: { limit: async () => ({ success: true }) },
+  };
+  const invite = invitationEmail(
+    guest,
+    await sealReply(env.RSVP_LINK_KEY, guest),
+  );
+  const url = invite.text.split("\n").at(-1);
+  const site = await browser.newPage();
+  const posts = [];
+  await site.route("**/*", async (route) => {
+    const req = route.request();
+    const { origin, pathname } = new URL(req.url());
+    if (origin !== "https://eo2.lesroy.net") return route.abort();
+    if (req.method() === "POST") {
+      posts.push(pathname);
+      const res = await worker.fetch(
+        new Request(req.url(), {
+          method: req.method(),
+          headers: await req.allHeaders(),
+          body: req.postData(),
+        }),
+        env,
+      );
+      return route.fulfill({ status: res.status, json: await res.json() });
+    }
+    return route.fulfill({
+      path: join("public", pathname === "/" ? "index.html" : pathname),
+    });
+  });
+  await site.goto(url);
+  await site
+    .getByText(/Filled in from your invitation/)
+    .waitFor({ timeout: 5000 });
+  assert.equal(await site.inputValue("[name=email]"), guest.email);
+  assert.equal(await site.inputValue("[name=name]"), guest.name);
+  assert.equal(await site.inputValue("[name=kids]"), "1");
+  assert.equal(await site.evaluate(() => window.scrollY), 0);
+  assert.equal(new URL(site.url()).hash, "");
+  await site.fill("[name=phone]", "415-555-0123");
+  await site.goto(url);
+  await site
+    .getByText(/Filled in from your invitation/)
+    .waitFor({ timeout: 5000 });
+  assert.equal(await site.inputValue("[name=phone]"), "415-555-0123");
+  assert.deepEqual(posts, ["/api/rsvp/prefill", "/api/rsvp/prefill"]);
+  console.log("Invitation link prefill and local draft preservation passed");
 } finally {
   await browser.close();
 }

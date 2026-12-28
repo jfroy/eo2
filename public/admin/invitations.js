@@ -1,0 +1,256 @@
+const $ = (s) => document.querySelector(s);
+const label = (g) => (g.name ? g.name + " · " + g.email : g.email);
+const amount = (n) => n + (n === 1 ? " invitation" : " invitations");
+const item = (tag, text, cls = "") => {
+  const node = document.createElement(tag);
+  node.className = cls;
+  node.textContent = text;
+  return node;
+};
+export function setupInvitations({
+  request,
+  run,
+  message,
+  load,
+  formatDate,
+  parent,
+  idle,
+}) {
+  const panel = $("#invitations"),
+    all = $("#select-all"),
+    review = $("#review-send"),
+    file = $("#invite-file");
+  const selected = new Set();
+  let rows = [],
+    remaining = 0,
+    staged,
+    reviewed = [];
+  const drafts = () => rows.filter((g) => !g.going && g.state === "draft");
+  const post = (data) => request("invitations", "POST", data);
+
+  function sync() {
+    const count = selected.size;
+    review.disabled = !count || count > remaining;
+    review.textContent = count
+      ? "Review & send (" + count + ")"
+      : "Review & send";
+    all.checked = !!count && count === Math.min(remaining, drafts().length);
+    all.disabled = !remaining;
+    all.indeterminate = count > 0 && !all.checked;
+    for (const box of $("#invite-list").querySelectorAll("input"))
+      box.disabled = !box.checked && count >= remaining;
+    $("#invite-apply").disabled = !staged;
+  }
+  function line(g) {
+    const li = document.createElement("li");
+    const draft = g.state === "draft";
+    if (parent() && draft && !g.going) {
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = selected.has(g.id);
+      check.setAttribute("aria-label", "Select " + g.email);
+      check.onchange = () => {
+        if (check.checked) selected.add(g.id);
+        else selected.delete(g.id);
+        sync();
+      };
+      li.append(check);
+    }
+    const who = item("div", "", "invite-who");
+    who.append(item("strong", g.name || g.email));
+    if (g.name) who.append(item("span", g.email));
+    li.append(who);
+    const status = g.going
+      ? g.going === "yes"
+        ? "Attending"
+        : "Declined"
+      : {
+          draft: "Draft",
+          queued: "Queued",
+          sending: "Sending",
+          sent: "Sent",
+          check: "Check send",
+        }[g.state];
+    const badge = item("span", status, "badge");
+    badge.dataset.state = g.going || g.state;
+    li.append(badge);
+    if (g.sent_at)
+      who.append(
+        item("small", "Sent " + formatDate.format(g.sent_at * 1000) + " PT"),
+      );
+    if (draft) {
+      const remove = item("button", "Remove", "remove-draft");
+      remove.setAttribute("aria-label", "Remove draft for " + g.email);
+      remove.onclick = () => {
+        if (confirm("Remove " + g.email + " from the invitation list?"))
+          change({ action: "remove", id: g.id }, () => "Draft removed.");
+      };
+      li.append(remove);
+    }
+    return li;
+  }
+  function render() {
+    $("#invite-list").replaceChildren(...rows.map(line));
+    sync();
+  }
+  async function refresh() {
+    const data = await request("invitations");
+    if (!data) return;
+    rows = data.invitations;
+    remaining = data.remaining;
+    const ready = drafts();
+    const pending = rows.filter((g) =>
+      ["queued", "sending"].includes(g.state),
+    ).length;
+    const sent = rows.filter((g) => g.sent_at).length;
+    for (const id of selected)
+      if (!ready.some((g) => g.id === id)) selected.delete(id);
+    $("#invite-count").textContent = rows.length;
+    $("#invite-empty").hidden = !!rows.length;
+    $("#all-drafts").hidden = !parent() || !ready.length || !remaining;
+    $("#all-drafts span").textContent =
+      remaining < ready.length
+        ? "Select up to " + remaining + (remaining === 1 ? " draft" : " drafts")
+        : "Select all drafts";
+    $("#stop-queue").hidden =
+      !parent() || !rows.some((g) => g.state === "queued");
+    $("#check-mail").hidden = !rows.some((g) => g.state === "check");
+    review.hidden = !parent();
+    $("#delivery-counts").textContent =
+      ready.length +
+      (ready.length === 1 ? " draft · " : " drafts · ") +
+      pending +
+      " pending · " +
+      sent +
+      " sent";
+    $("#allowance").textContent = parent()
+      ? "At most one per minute · " +
+        remaining +
+        " of " +
+        data.dailyLimit +
+        " available per 24 hours."
+      : "A parent can review and send these drafts.";
+    render();
+  }
+  function change(data, success) {
+    return run(async () => {
+      const result = await post(data);
+      if (!result) return;
+      document.querySelector("dialog[open]")?.close();
+      await refresh();
+      message(success(result));
+    });
+  }
+  function switchView(inviting) {
+    panel.hidden = !inviting;
+    $("#responses").hidden = inviting;
+    $("#show-invites").setAttribute("aria-pressed", String(inviting));
+    $("#show-rsvps").setAttribute("aria-pressed", String(!inviting));
+    run(inviting ? refresh : load);
+  }
+  $("#show-invites").onclick = () => switchView(true);
+  $("#show-rsvps").onclick = () => switchView(false);
+  $("#invite-refresh").onclick = () => run(refresh);
+  setInterval(() => {
+    if (
+      !panel.hidden &&
+      idle() &&
+      rows.some((g) => ["queued", "sending"].includes(g.state))
+    )
+      run(refresh);
+  }, 30000);
+  all.onchange = () => {
+    selected.clear();
+    if (all.checked)
+      for (const g of drafts().slice(0, remaining)) selected.add(g.id);
+    render();
+  };
+  $("#invite-add").onclick = () => {
+    $("#add-invite").reset();
+    $("#invite-editor").showModal();
+  };
+  $("#add-invite").onsubmit = (e) => {
+    e.preventDefault();
+    change(
+      { ...Object.fromEntries(new FormData(e.target)), action: "add" },
+      () => "Draft saved. No email sent.",
+    );
+  };
+  $("#invite-template").href = URL.createObjectURL(
+    new Blob(["email,name\r\n"], { type: "text/csv" }),
+  );
+  function clearUpload() {
+    staged = null;
+    $("#import-names").replaceChildren();
+    $("#import-summary").textContent = "";
+    $("#invite-csv .error").textContent = "";
+    sync();
+  }
+  $("#invite-import").onclick = () => {
+    clearUpload();
+    file.value = "";
+    $("#invite-csv").showModal();
+  };
+  file.onchange = async () => {
+    clearUpload();
+    const input = file.files[0];
+    if (!input) return;
+    file.disabled = true;
+    try {
+      await run(async () => {
+        if (input.size > 65536) throw Error("Choose a CSV up to 64 KB.");
+        const csv = await input.text();
+        const { guests, skipped } = await post({ action: "import", csv });
+        $("#import-summary").textContent =
+          guests.length + " new · " + skipped + " skipped";
+        $("#import-names").replaceChildren(
+          ...guests.map((g) => item("li", label(g))),
+        );
+        if (guests.length) staged = { action: "import", csv, apply: guests };
+      });
+    } finally {
+      file.disabled = false;
+    }
+  };
+  $("#invite-apply").onclick = () => {
+    if (staged)
+      change(staged, (r) => r.added + " added to drafts. No emails sent.");
+  };
+  $("#invite-csv").addEventListener("close", clearUpload);
+  const dialog = $("#send-review");
+  const details = dialog.querySelector("details");
+  details.ontoggle = () => {
+    if (details.open)
+      dialog.querySelector("iframe").src = "/admin/api/invitations/preview";
+  };
+  review.onclick = () => {
+    reviewed = drafts().filter((g) => selected.has(g.id));
+    if (!reviewed.length || reviewed.length > remaining) return;
+    details.open = false;
+    $("#send-summary").textContent =
+      "Send " +
+      amount(reviewed.length) +
+      " from parents@lesroy.net, one private email per guest. Allow at least " +
+      reviewed.length +
+      (reviewed.length === 1 ? " minute." : " minutes.");
+    $("#send-names").replaceChildren(
+      ...reviewed.map((g) => item("li", label(g))),
+    );
+    $("#send-confirm").textContent = "Send " + amount(reviewed.length);
+    dialog.showModal();
+  };
+  $("#send-confirm").onclick = () =>
+    change(
+      { action: "queue", ids: reviewed.map((g) => g.id) },
+      (r) => amount(r.queued) + " queued. You can close this page.",
+    );
+  $("#stop-queue").onclick = () => {
+    if (
+      confirm(
+        "Return all queued invitations to drafts? A message already being sent can’t be recalled.",
+      )
+    )
+      change({ action: "cancel" }, (r) => r.cancelled + " returned to drafts.");
+  };
+  return { sync };
+}

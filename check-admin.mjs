@@ -133,9 +133,9 @@ try {
   await page.getByText("No replies yet").waitFor();
   await snap("empty");
   await click("#add");
-  await page.fill("[name=name]", "Maya Chen");
-  await page.fill("[name=email]", "maya@example.org");
-  await page.fill("[name=phone]", "(415) 555-0104");
+  await page.fill("#reply [name=name]", "Maya Chen");
+  await page.fill("#reply [name=email]", "maya@example.org");
+  await page.fill("#reply [name=phone]", "(415) 555-0104");
   await click("#reply .primary");
   await page.getByText("RSVP added.").waitFor();
   assert.equal(await page.textContent("#total"), "2");
@@ -205,6 +205,57 @@ try {
   await click("#access");
   await page.locator("#identity").waitFor();
   await click("#sharing [data-close]");
+  await click("#show-invites");
+  await click("#invite-add");
+  await page.fill("#add-invite [name=email]", "alex@example.org");
+  await click("#add-invite .primary");
+  await page.getByText("Draft saved. No email sent.").waitFor();
+  await click("#invite-import");
+  const uploadGuests = (text) =>
+    page.setInputFiles("#invite-file", {
+      name: "guests.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(text),
+    });
+  await uploadGuests("email\nbad");
+  await page.locator("#invite-csv .error:not(:empty)").waitFor();
+  assert.equal(await page.isDisabled("#invite-apply"), true);
+  await uploadGuests(
+    "name,email\nMaya Chen,maya@example.org\nAri,ari@example.org\nAlex,ALEX@example.org\nJo Taylor,jo@example.org",
+  );
+  await page.getByText("2 new · 2 skipped").waitFor();
+  await click("#invite-apply");
+  await page.getByText("2 added to drafts. No emails sent.").waitFor();
+  assert.equal(await page.textContent("#total"), "7");
+  await click("#select-all");
+  for (const width of [320, 393, 1280]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 960 : 852 });
+    await page.emulateMedia({ colorScheme: width === 393 ? "dark" : "light" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await snap("invitations-" + width);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
+  await click("#review-send");
+  await click("#send-review summary");
+  const ticket = page.frameLocator("#send-review iframe");
+  await ticket.getByText("You’re invited!").waitFor();
+  await ticket.locator(".day-train").evaluate((el) => el.decode());
+  await snap("send-review");
+  await click("#send-confirm");
+  await page.getByText(/3 invitations queued/).waitFor();
+  assert.equal(await page.locator('[data-state="queued"]').count(), 3);
+  assert.equal(await page.isDisabled("#review-send"), true);
+  page.once("dialog", (d) => d.accept());
+  await click("#stop-queue");
+  await page.getByText("3 returned to drafts.").waitFor();
+  await click("#show-rsvps");
+  await page.locator("#refresh:enabled").waitFor();
+  console.log(
+    "Invitation drafts, CSV review, dashboard, email preview, queue and cancel passed",
+  );
   DB.prepare("UPDATE host_sessions SET expires=0").run();
   await click("#refresh");
   await page.locator("#signin:enabled").waitFor();

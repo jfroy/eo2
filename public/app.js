@@ -195,10 +195,15 @@ document.querySelector("#forget").onclick = () => {
 
 let loading;
 async function restoreLink() {
-  if (!location.hash.startsWith("#rsvp=")) return;
-  const token = location.hash.slice("#rsvp=".length);
-  history.replaceState(history.state, "", "#rsvp");
-  document.querySelector("#rsvp").scrollIntoView();
+  const invited = location.hash.startsWith("#invite=");
+  if (!invited && !location.hash.startsWith("#rsvp=")) return;
+  const token = location.hash.split("=")[1];
+  history.replaceState(
+    history.state,
+    "",
+    invited ? location.pathname + location.search : "#rsvp",
+  );
+  if (!invited) document.querySelector("#rsvp").scrollIntoView();
   loading?.abort();
   const controller = new AbortController();
   loading = controller;
@@ -214,6 +219,20 @@ async function restoreLink() {
     if (!response.ok) throw new Error();
     const data = await response.json();
     if (controller.signal.aborted) return;
+    if (invited) {
+      if (!data.email) throw new Error();
+      restoreLocal();
+      if (form.elements.email.value.trim().toLowerCase() !== data.email) {
+        form.reset();
+        form.elements.email.value = data.email;
+        form.elements.name.value = data.name || "";
+        toggle();
+        remember();
+      }
+      status.textContent =
+        "Filled in from your invitation. Please send your RSVP to reply.";
+      return;
+    }
     // Declines have zero guests in the database. Offer the usual defaults
     // if someone changes their mind and decides to attend.
     if (data.going === "no") data.adults = data.kids = 1;
@@ -246,7 +265,7 @@ form.oninput = () => {
   remember();
 };
 toggle();
-if (location.hash.startsWith("#rsvp=")) restoreLink();
+if (/^#(rsvp|invite)=/.test(location.hash)) restoreLink();
 else restoreLocal();
 window.addEventListener("hashchange", restoreLink);
 form.onsubmit = async (e) => {

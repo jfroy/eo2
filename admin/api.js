@@ -1,3 +1,8 @@
+import {
+  listInvitations,
+  changeInvitations,
+  previewTicket,
+} from "./invitations.js";
 import { auth, currentHost } from "./auth.js";
 import { validateGuest } from "../guest.js";
 import { exportCsv, planImport, applyImport } from "./csv.js";
@@ -45,6 +50,8 @@ async function manage(request, db, host) {
   const action = url.pathname.slice("/admin/api/".length);
   const method = request.method;
   if (method === "GET") {
+    if (action === "invitations") return json(await listInvitations(db));
+    if (action === "invitations/preview") return previewTicket();
     if (action === "guests") return json({ host, guests: await list(db) });
     if (action === "export.csv")
       return new Response(exportCsv(await list(db)), {
@@ -61,7 +68,7 @@ async function manage(request, db, host) {
     request.headers.get("Content-Type") !== "application/json"
   )
     return error("Invalid request.", 403);
-  const max = action === "import" ? 1024 * 1024 : 8192;
+  const max = ["import", "invitations"].includes(action) ? 1024 * 1024 : 8192;
   if (Number(request.headers.get("Content-Length")) > max)
     return error("File too large.", 413);
   const raw = await request.text();
@@ -71,6 +78,10 @@ async function manage(request, db, host) {
     data = JSON.parse(raw);
   } catch {
     return error("Invalid request.");
+  }
+  if (action === "invitations" && method === "POST") {
+    const result = await changeInvitations(db, host, data);
+    return json(result, result.error ? 400 : 200);
   }
   if (action === "import" && method === "POST") {
     const plan = planImport(data?.csv, await list(db));
