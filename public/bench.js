@@ -43,10 +43,14 @@ function report() {
     "WebGL setup Δ": difference("context", "context-start"),
     "Scene code starts": time("module"),
     "Models ready": time("models"),
+    "Early shader start Δ": difference("models", "paint-start"),
+    "Queued programs":
+      performance.getEntriesByName("eo-programs", "mark")[0]?.detail ?? "—",
     "Queue shaders Δ": difference("compile-queued", "models"),
     "Async link Δ": mark("parallel")
       ? difference("compiled", "compile-queued")
       : "—",
+    "First draw Δ": difference("submit", "compiled"),
     "First draw submitted": time("submit"),
     "GPU wait Δ": difference("frame", "submit"),
     "Hybrid prep Δ": difference("prepared", "upgrade"),

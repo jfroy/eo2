@@ -21,6 +21,7 @@ const renderer = new T.WebGLRenderer({
 });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
+const parallel = renderer.extensions.has("KHR_parallel_shader_compile");
 const scene = new T.Scene();
 const camera = new T.OrthographicCamera();
 const sun = new T.DirectionalLight(0xfff4dd, 2.45);
@@ -81,6 +82,13 @@ export function setLighting(state) {
   // While playing, tick draws the new lighting along with the moving toys.
   if (!first && !lost && (paused || !inView)) draw();
 }
+// Start linking the shared paint program as soon as all lights are present.
+// The driver can work while the CPU merges the town and builds ray geometry.
+function linkPaint(mesh) {
+  performance.mark("eo-paint-start");
+  renderer.compile(mesh, camera, scene);
+  renderer.getContext().flush();
+}
 function layout() {
   if (town) {
     town.traverse((m) => {
@@ -124,7 +132,14 @@ function layout() {
   town = group(scene);
   route = schoolRoute(width, phone);
   bus.g.scale.setScalar(phone ? 0.55 : 0.69);
-  features = landscape(town, trackPath, width, scale, route);
+  features = landscape(
+    town,
+    trackPath,
+    width,
+    scale,
+    route,
+    first && parallel && !rays.active ? linkPaint : undefined,
+  );
   for (const { g } of engines) g.scale.setScalar(scale);
   for (const { g } of train) g.scale.setScalar(unit);
   if (lighting) lightScene(scene, lighting, sun, sky, rim, steam);
@@ -305,12 +320,13 @@ export async function init() {
   performance.mark("eo-models");
   // Link the first batch together and keep the invitation interactive where
   // the driver supports nonblocking completion checks.
-  const parallel = renderer.extensions.has("KHR_parallel_shader_compile");
   if (parallel) performance.mark("eo-parallel");
   const linking = parallel
     ? renderer.compileAsync(scene, camera)
     : renderer.compile(scene, camera);
   performance.mark("eo-compile-queued");
+  if (benchmark)
+    performance.mark("eo-programs", { detail: renderer.info.programs.length });
   if (parallel) await linking;
   performance.mark("eo-compiled");
   if (phone !== compact.matches) layout();

@@ -142,6 +142,8 @@ export function createTracer(renderer, scene, camera, sun, sky) {
     materials.set(mesh.material, mesh.geometry);
   });
   function finish(paint) {
+    // Only the ray pass distinguishes matte roads and the metallic engine.
+    paint.defines = paint.userData.rayDefines;
     paint.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, composite);
       if (paint.defines?.METAL_FINISH) {
@@ -182,7 +184,6 @@ export function createTracer(renderer, scene, camera, sun, sky) {
     const samples = new T.Group();
     for (const [paint, geometry] of materials) {
       const copy = paint.clone();
-      copy.defines = paint.defines;
       finish(copy);
       samples.add(new T.Mesh(geometry, copy));
       temporary.push(copy);
@@ -271,6 +272,7 @@ export function createTracer(renderer, scene, camera, sun, sky) {
         if (mesh.isMesh) mesh.layers.disable(1);
       });
       for (const paint of materials.keys()) {
+        delete paint.defines;
         delete paint.onBeforeCompile;
         paint.needsUpdate = true;
       }

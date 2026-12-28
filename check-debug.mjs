@@ -123,6 +123,25 @@ try {
   assert.ok(Number(await field("calls")) > 0);
   console.log("Auto hybrid, software exclusion and live fallback passed");
   await page.setViewportSize({ width: 393, height: 852 });
+  // Software WebGL usually lacks the parallel extension. Make every program
+  // report pending once to exercise the asynchronous startup on this path.
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const extension = gl.getExtension,
+      parameter = gl.getProgramParameter;
+    const pending = new WeakSet();
+    gl.getExtension = function (name) {
+      return name === "KHR_parallel_shader_compile"
+        ? { COMPLETION_STATUS_KHR: 0x91b1 }
+        : extension.call(this, name);
+    };
+    gl.getProgramParameter = function (program, key) {
+      if (key !== 0x91b1) return parameter.call(this, program, key);
+      if (pending.has(program)) return true;
+      pending.add(program);
+      return false;
+    };
+  });
   await page.goto(origin + "/?bench=1");
   const bench = page.locator("#launch-test");
   const metric = (name) =>
@@ -130,6 +149,10 @@ try {
   await bench.waitFor();
   assert.equal(await metric("Start").nth(1).innerText(), "Raster");
   assert.equal(await metric("Renderer").nth(1).innerText(), "Hybrid");
+  assert.equal(await metric("Parallel shaders").nth(1).innerText(), "Yes");
+  assert.ok(Number(await metric("Early shader start").nth(1).innerText()) >= 0);
+  // The five programs are paint, decals, sprites, steam and balloons.
+  assert.equal(await metric("Queued programs").nth(1).innerText(), "5");
   const elapsed = await metric("First 3D frame").nth(1).innerText();
   assert.ok(
     Number(elapsed) > 0 &&

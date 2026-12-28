@@ -15,13 +15,21 @@ export const navy = 0x152c47,
   maple = 0xffcb82,
   white = 0xfffdf1,
   steel = 0xadbfca;
-const paint = new T.MeshPhongMaterial({
-  vertexColors: true,
+// Merged toys carry vertex colors. Separate pieces (windows, lamps, etc.)
+// multiply their uniform color by white instead, using the same GPU program.
+// Opaque paint always has alpha 1. Only the shelter glass needs blending.
+class ToyPaint extends T.MeshPhongMaterial {
+  constructor(options) {
+    super({ vertexColors: true, blending: T.NoBlending, ...options });
+    this.defaultAttributeValues = { color: [1, 1, 1] };
+  }
+}
+const paint = new ToyPaint({
   specular: 0x26221f,
   shininess: 25,
 });
 const metalPaint = paint.clone();
-metalPaint.defines = { METAL_FINISH: 1 };
+metalPaint.userData.rayDefines = { METAL_FINISH: 1 };
 const materials = new Map();
 export function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group();
@@ -31,7 +39,7 @@ export function group(parent, x = 0, y = 0, z = 0) {
 }
 export function part(p, geo, c, x, y, z) {
   if (!materials.has(c))
-    materials.set(c, new T.MeshPhongMaterial({ color: c, specular: 0x222222 }));
+    materials.set(c, new ToyPaint({ color: c, specular: 0x222222 }));
   const m = new T.Mesh(geo, materials.get(c));
   m.position.set(x, y, z);
   m.castShadow = m.receiveShadow = true;
@@ -87,8 +95,14 @@ export function bake(g, metals) {
   const inverse = g.matrixWorld.clone().invert();
   g.traverse((m) => {
     if (!m.userData.solid) return;
-    let geo = m.geometry;
-    if (geo.index) geo = geo.toNonIndexed();
+    const geo = m.geometry;
+    // Keep shared vertices through merging and upload. mergeGeometries
+    // needs consistent indexing, including the custom triangle meshes.
+    if (!geo.index) {
+      const indices = new Uint32Array(geo.attributes.position.count);
+      for (let i = 0; i < indices.length; i++) indices[i] = i;
+      geo.setIndex(new T.BufferAttribute(indices, 1));
+    }
     geo.deleteAttribute("uv");
     const local = new T.Matrix4().multiplyMatrices(inverse, m.matrixWorld);
     if (rayGeometry) recordPart(parts, m, local);

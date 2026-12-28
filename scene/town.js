@@ -408,6 +408,7 @@ function muniShelter(ground, route, unit) {
   const glassPanel = box(p, glass, -0.5, 0.98, -0.41, 1.79, 1.57, 0.05);
   glassPanel.userData.solid = false;
   glassPanel.material = glassPanel.material.clone();
+  glassPanel.material.blending = T.NormalBlending;
   glassPanel.material.transparent = true;
   glassPanel.material.opacity = 0.45;
   glassPanel.castShadow = false;
@@ -600,7 +601,7 @@ function playground(ground, route, unit) {
   }
 }
 
-export function landscape(scene, trackPath, width, scale, route) {
+export function landscape(scene, trackPath, width, scale, route, lightsReady) {
   const ground = group(scene);
   const town = group(ground);
   town.scale.setScalar(scale);
@@ -623,12 +624,6 @@ export function landscape(scene, trackPath, width, scale, route) {
   street(town, townRoad);
   const hands = station(town);
   schoolRoad(ground, matte, route, width / 35.6);
-  if (rayGeometry) {
-    const surface = bake(matte);
-    surface.material = surface.material.clone();
-    surface.material.defines = { MATTE_SURFACE: 1 };
-    surface.userData.solid = false;
-  }
   playground(ground, route, width / 35.6);
   const doors = firehouse(town);
   for (const [x, z, h, p] of [
@@ -706,6 +701,13 @@ export function landscape(scene, trackPath, width, scale, route) {
     return lamp;
   });
   const balloons = balloonBunch(town);
+  lightsReady?.(base);
+  if (rayGeometry) {
+    const surface = bake(matte);
+    surface.material = surface.material.clone();
+    surface.material.userData.rayDefines = { MATTE_SURFACE: 1 };
+    surface.userData.solid = false;
+  }
   bake(ground);
   return { doors, lights, illuminate, balloons, hands };
 }
