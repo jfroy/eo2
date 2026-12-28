@@ -138,32 +138,55 @@ b {
   right: 10px;
 }
 .cloud {
+  --shape: 0%;
+  --size: 14cqw;
   position: absolute;
-  top: 23%;
-  left: -14%;
-  animation: drift 76s linear -15.2s infinite;
-  fill: color-mix(in srgb, #fffdf3, #ffc097 calc(var(--warmth) * 85%));
-  width: 12cqw;
-  height: 6cqw;
-  margin-top: -3cqw;
-  opacity: calc(1 - var(--night) * 0.86);
+  pointer-events: none;
+  top: 24.5%;
+  left: calc(-1 * var(--size));
+  animation: drift 76s linear -11s infinite;
+  width: var(--size);
+  aspect-ratio: 2;
+  margin-top: calc(var(--size) / -4);
+  opacity: calc(1 - 0.34 * var(--night));
+}
+/* One column per shape. Fade between daylight, peach and moonlit shading. */
+.cloud,
+.cloud::before,
+.cloud::after {
+  background: url("/clouds.webp") var(--shape) 0 / 400% 300% no-repeat;
+}
+.cloud::before,
+.cloud::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-position-y: 50%;
+  opacity: var(--warmth);
+}
+.cloud::after {
+  background-position-y: 100%;
+  opacity: var(--night);
 }
 .second {
-  animation: drift 100s linear -62s infinite;
-  top: 20%;
+  --shape: calc(200% / 3);
+  animation: drift 100s linear -65s infinite;
+  top: 18%;
   scale: 0.77;
 }
 .cloud.companion {
-  animation-delay: -53.2s;
-  scale: 0.78;
+  --shape: calc(100% / 3);
+  animation-delay: -63s;
+  scale: 0.89;
 }
 .cloud.second.companion {
-  animation-delay: -30s;
-  scale: 0.6;
+  --shape: 100%;
+  animation-delay: -34s;
+  scale: 0.65;
 }
 @keyframes drift {
   to {
-    translate: 116cqw 0;
+    translate: calc(100cqw + var(--size)) 0;
   }
 }
 .pennant {
@@ -484,10 +507,21 @@ button {
     scale: 0.8;
   }
   .cloud {
+    --size: 19cqw;
     top: 48%;
+    animation-delay: -14s;
   }
   .second {
-    top: 42%;
+    animation-delay: -67s;
+    top: 23%;
+  }
+}
+@media (min-width: 741px) and (max-width: 960px) {
+  .cloud {
+    top: 32%;
+  }
+  .second {
+    top: 21%;
   }
 }
 

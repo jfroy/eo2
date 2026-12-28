@@ -27,6 +27,8 @@ The browser remembers one draft, including any phone number, under `eo-rsvp-2027
 
 Edit the Three.js source in `scene/`. Run `npm run build` to update the self-contained browser module `public/toys.js` before deploying. Starting `npm run dev` also builds the scene. The phone layout switches at 660 CSS pixels. The canvas loads a day or night still WebP by default and keeps it when WebGL 2 is unavailable. Reduced-motion starts with the toys paused. The pause control also stops the confetti, clouds, flags, stars, bridge beacons, fog, tower lights, ripples and sailboat.
 
+The clouds use four rounded 3D shapes rendered in three lighting conditions. CSS blends the rows of `public/clouds.webp` as the sky changes. After editing the shapes or palettes, run `node scene/clouds.mjs` with ImageMagick 7 installed to regenerate the artwork.
+
 Auto follows the system color scheme for page colors. The sky, shadows and lamps follow the sun at Balboa Park, calculated in `public/solar.js` and updated every minute. Light and Dark lock the lighting to solar noon and midnight. Switching modes runs a short solar time lapse unless the scene is paused or reduced motion is enabled. The station clock always uses San Francisco time. The browser saves the selection under `eo-appearance`.
 
 `npm test` checks the train routes, school bus stops, San Francisco clock across daylight-saving changes and firehouse approach as well as the RSVP handler. `node check-scene.mjs` uses Chromium against the local preview on port 8792. It does not submit any RSVP.
