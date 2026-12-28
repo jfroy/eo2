@@ -21,7 +21,7 @@ function describe(mesh, local) {
       size = new T.Vector3(p.width, p.height, p.depth).multiplyScalar(0.5);
       break;
     case "SphereGeometry":
-      // The trees and balloons use non-uniformly scaled spheres.
+      // The trees use non-uniformly scaled spheres.
       g.computeBoundingBox();
       size = g.boundingBox.getSize(new T.Vector3()).multiplyScalar(0.5);
       kind = 2;

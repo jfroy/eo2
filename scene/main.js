@@ -160,7 +160,7 @@ function draw(timestamp) {
       .multiplyScalar(lit ? 0.74 + lamps * 1.8 : 0);
   });
   features.illuminate(lights[stop ? 0 : 1], lamps);
-  balloons.rotation.z = 0.093 * Math.sin(elapsed * 1.8);
+  balloons(elapsed, sun, sky);
   let position = distance;
   for (const [i, { g, length, roll }] of train.entries()) {
     if (i) position -= unit * ((train[i - 1].length + length) * 0.5 + 0.41);

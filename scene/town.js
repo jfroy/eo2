@@ -1,3 +1,4 @@
+import { balloonBunch } from "./balloons.js";
 import { lit, lantern, signalLight } from "./lighting.js";
 import { road } from "./motion.js";
 import { rayGeometry } from "./rays/solids.js";
@@ -704,31 +705,7 @@ export function landscape(scene, trackPath, width, scale, route) {
     lamp.material = lamp.material.clone();
     return lamp;
   });
-  // Tethered birthday balloons bob above the trees behind the platform.
-  const balloons = group(town, -5.47, 0, -3.6);
-  for (const [x, h, c] of [
-    [-0.79, 4.84, blue],
-    [0.8, 5.13, red],
-    [0, 5.87, gold],
-  ]) {
-    rod(balloons, navy, [0, 0, 0], [x, h, 0], 0.016);
-    ball(balloons, c, x, h, 0, 0.53, 0.69, 0.53);
-    cyl(balloons, c, x, h - 0.69, 0, 0.109, 0.16, "y", 0.04);
-  }
-  // Thin latex transmits light. Keep the bunch out of the opaque shadow
-  // pass and let its highlights follow the sun and the evening spotlight.
-  const latex = bake(balloons);
-  latex.castShadow = latex.receiveShadow = false;
-  latex.material = latex.material.clone();
-  latex.userData.solid = false;
-  latex.material.specular.setHex(0x606060);
-  latex.material.shininess = 65;
-  // Aim down at the bunch, clear of the station roof as the balloons sway.
-  const spot = new T.SpotLight(0xffedd2, 0, 7, 0.66, 0.63, 2);
-  spot.position.copy(balloons.position).add(new T.Vector3(-1.3, 7.15, 3.75));
-  spot.target.position.copy(balloons.position).y = 5.35;
-  spot.userData.power = 64;
-  town.add(spot, spot.target);
+  const balloons = balloonBunch(town);
   bake(ground);
   return { doors, lights, illuminate, balloons, hands };
 }
