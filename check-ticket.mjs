@@ -54,6 +54,12 @@ try {
       colorScheme: dark && theme !== "outlook" ? "dark" : "light",
     });
     await page.setContent(message);
+    const gifts =
+      lang === "es"
+        ? "No se necesitan ni se esperan regalos."
+        : "No gifts needed or expected.";
+    assert.ok(text.includes(gifts));
+    assert.ok(await page.getByText(gifts, { exact: true }).isVisible());
     assert.equal(
       await page.locator(".nameplate").innerText(),
       "The EO Express",

@@ -169,6 +169,9 @@ function ticket({ email, going, adults, kids }, token, inviting, es = false) {
   const activities = es
     ? "Castillo inflable y comida para niños y adultos"
     : "Bounce house and food for kids and adults";
+  const gifts = es
+    ? "No se necesitan ni se esperan regalos."
+    : "No gifts needed or expected.";
   return {
     from: "parents@lesroy.net",
     to: [email],
@@ -179,7 +182,7 @@ function ticket({ email, going, adults, kids }, token, inviting, es = false) {
       date,
       time,
       place + ", " + city + " — " + meetingPoint,
-      activities,
+      activities + "\n" + gifts,
       update,
       url,
     ].join("\n\n"),
@@ -270,6 +273,7 @@ function ticket({ email, going, adults, kids }, token, inviting, es = false) {
       </td></tr>
       <tr><td class="ticket-line ticket-ink" style="border-top:1px solid #b9bbaf;padding:12px 0 6px;font:16px/22px ${bodyFont};color:#153859">
         ${inviting || attending ? activities : es ? "¡Gracias por avisarnos!" : "Thanks for letting us know!"}
+        <div style="margin-top:4px;font:14px/20px ${bodyFont}">${gifts}</div>
       </td></tr>
     </table>
   </td></tr>
