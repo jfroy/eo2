@@ -270,6 +270,7 @@
             <svg><use href="#reload" /></svg>
           </button>
           <div class="actions">
+            <button id="invite-test" hidden>Test</button>
             <button id="invite-import">
               <svg><use href="#upload" /></svg>Import<span> CSV</span>
             </button>
@@ -319,9 +320,51 @@
         </div>
       </section>
     </main>
+    <dialog id="test-editor" aria-labelledby="test-heading">
+      <form id="test-form">
+        <h2 id="test-heading">Test invitation</h2>
+        <label
+          >Send via<select name="channel">
+            <option value="email">Email</option>
+            <option value="phone">Personal text</option>
+          </select></label
+        >
+        <label
+          >Language<select id="test-language" name="lang">
+            <option value="en">English</option>
+            <option value="es">Español</option>
+          </select></label
+        >
+        <p id="test-inbox">Test emails go to parents@lesroy.net.</p>
+        <label hidden
+          >Your mobile number<input
+            name="phone"
+            type="tel"
+            autocomplete="tel"
+            disabled
+            required
+            maxlength="32"
+        /></label>
+        <p>
+          Tests won’t change the guest list. The link opens the party page
+          without guest details.
+        </p>
+        <div class="error" role="alert"></div>
+        <footer>
+          <button data-close type="button">Cancel</button
+          ><button class="primary">Send test email</button>
+        </footer>
+      </form>
+    </dialog>
     <dialog id="template-editor" aria-labelledby="template-heading">
       <form id="template-form">
         <h2 id="template-heading">Shared text message</h2>
+        <label
+          >Language<select id="template-language" name="lang">
+            <option value="en">English</option>
+            <option value="es">Español</option>
+          </select></label
+        >
         <label
           >Message for all guests<textarea
             name="body"
@@ -344,6 +387,12 @@
     <dialog id="text-editor" aria-labelledby="text-heading">
       <h2 id="text-heading">Text invitation</h2>
       <p id="text-recipient"></p>
+      <label
+        >Language<select id="text-language" name="lang">
+          <option value="en">English</option>
+          <option value="es">Español</option>
+        </select></label
+      >
       <p id="text-body"></p>
       <div class="actions">
         <a id="messages-link" rel="noreferrer">Messages</a>
@@ -353,7 +402,7 @@
         <button id="copy-text">Copy text</button>
       </div>
       <p id="copy-status" role="status"></p>
-      <p>
+      <p id="text-hint">
         The private link fills in this guest’s name and phone. They’ll need an
         email to RSVP. If the message opens blank, copy and paste the text
         above.
@@ -432,6 +481,12 @@
     <dialog id="send-review" aria-labelledby="review-title">
       <h2 id="review-title">Review invitations</h2>
       <p id="send-summary"></p>
+      <label
+        >Language<select id="send-language" name="lang">
+          <option value="en">English</option>
+          <option value="es">Español</option>
+        </select></label
+      >
       <ul class="recipients" id="send-names"></ul>
       <details>
         <summary>Preview the email</summary>

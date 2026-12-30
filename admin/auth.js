@@ -7,7 +7,7 @@ import {
 
 const rpID = "eo2.lesroy.net";
 const origin = "https://" + rpID;
-const parents = "parents@lesroy.net";
+export const parents = "parents@lesroy.net";
 const cookie = "__Host-eo";
 const lifetime = 12 * 3600;
 const encode = (bytes) =>

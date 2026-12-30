@@ -42,7 +42,7 @@ export function setupInvitations({
     file = $("#invite-file");
   const selected = new Set();
   let rows = [],
-    textTemplate,
+    templates,
     correctingId,
     remaining = 0,
     staged,
@@ -74,9 +74,58 @@ export function setupInvitations({
     form.querySelector(".error").textContent = "";
   }
   channel.onchange = selectChannel;
+  const testForm = $("#test-form");
+  const testFields = testForm.elements;
+  $("#invite-test").onclick = () => {
+    testForm.querySelector(".error").textContent = "";
+    $("#test-editor").showModal();
+  };
+  testFields.channel.onchange = () => {
+    const email = testFields.channel.value === "email";
+    testFields.phone.disabled = email;
+    testFields.phone.closest("label").hidden = email;
+    $("#test-inbox").hidden = !email;
+    testForm.querySelector(".primary").textContent = email
+      ? "Send test email"
+      : "Open test text";
+    testForm.querySelector(".error").textContent = "";
+  };
+  testForm.onsubmit = (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(testForm));
+    run(async () => {
+      const result = await request("invitations/test", "POST", data);
+      if (!result) return;
+      $("#test-editor").close();
+      if (result.phone)
+        openText(
+          { phone: result.phone, url: "https://eo2.lesroy.net/" },
+          data.lang,
+          true,
+        );
+      else message("Test email submitted to " + result.recipient + ".");
+    });
+  };
   const templateForm = $("#template-form");
+  const templateLang = $("#template-language");
+  const editor = templateForm.elements.body;
+  let editing;
+  function loadTemplate() {
+    editing = templateLang.value;
+    editor.value = templates[editing];
+  }
+  templateLang.onchange = () => {
+    if (
+      editor.value !== templates[editing] &&
+      !confirm("Discard unsaved changes to this message?")
+    ) {
+      templateLang.value = editing;
+      return;
+    }
+    loadTemplate();
+  };
   $("#edit-template").onclick = () => {
-    templateForm.elements.body.value = textTemplate;
+    loadTemplate();
     $("#template-editor").showModal();
   };
   templateForm.onsubmit = (event) => {
@@ -84,40 +133,51 @@ export function setupInvitations({
     change(
       {
         action: "text-template",
-        body: templateForm.elements.body.value,
-        previous: textTemplate,
+        body: editor.value,
+        lang: editing,
+        previous: templates[editing],
       },
       () => "Shared text message saved.",
     );
   };
-  function openText(g) {
-    const body = textTemplate + "\n" + g.url;
-    $("#text-recipient").textContent = label(g);
-    $("#text-body").textContent = body;
-    const encoded = encodeURIComponent(body);
-    // Apple Messages uses &body on supported versions. Keep Copy text
-    // available because some clients only honor the recipient.
-    const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
-    $("#messages-link").href =
-      "sms:" + g.phone + (apple ? "&" : "?") + "body=" + encoded;
-    $("#whatsapp-link").href =
-      "https://wa.me/" + g.phone.slice(1) + "?text=" + encoded;
-    const copyStatus = $("#copy-status");
-    copyStatus.textContent = "";
-    $("#copy-text").onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(body);
-        copyStatus.textContent = "Message copied.";
-      } catch {
-        const range = document.createRange();
-        range.selectNodeContents($("#text-body"));
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        copyStatus.textContent = "Use Copy on the selected text.";
-      }
+  function openText(g, lang = "en", test = false) {
+    $("#text-heading").textContent = test ? "Test text" : "Text invitation";
+    $("#text-hint").hidden = test;
+    $("#mark-text").hidden = test;
+    $("#mark-text").onclick = test ? null : () => markText(g);
+    const language = $("#text-language");
+    language.value = lang;
+    language.onchange = () => {
+      const url = new URL(g.url);
+      url.searchParams.set("lang", language.value);
+      const body = templates[language.value] + "\n" + url.href;
+      $("#text-recipient").textContent = label(g);
+      $("#text-body").textContent = body;
+      const encoded = encodeURIComponent(body);
+      // Apple Messages uses &body on supported versions. Keep Copy text
+      // available because some clients only honor the recipient.
+      const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+      $("#messages-link").href =
+        "sms:" + g.phone + (apple ? "&" : "?") + "body=" + encoded;
+      $("#whatsapp-link").href =
+        "https://wa.me/" + g.phone.slice(1) + "?text=" + encoded;
+      const copyStatus = $("#copy-status");
+      copyStatus.textContent = "";
+      $("#copy-text").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(body);
+          copyStatus.textContent = "Message copied.";
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents($("#text-body"));
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          copyStatus.textContent = "Use Copy on the selected text.";
+        }
+      };
     };
-    $("#mark-text").onclick = () => markText(g);
+    language.onchange();
     $("#text-editor").showModal();
   }
   function markText(g) {
@@ -183,6 +243,8 @@ export function setupInvitations({
     const who = item("div", "", "invite-who");
     who.append(item("strong", g.name || g.email));
     if (g.name) who.append(item("span", g.email));
+    if (g.language && g.state !== "draft")
+      who.append(item("small", g.language === "es" ? "Español" : "English"));
     li.append(who);
     const state = deliveryState(g);
     const reply = g.going && (g.going === "yes" ? "Attending" : "Declined");
@@ -257,7 +319,8 @@ export function setupInvitations({
     ).length;
     for (const id of selected)
       if (!ready.some((g) => g.id === id)) selected.delete(id);
-    textTemplate = data.textTemplate;
+    templates = { en: data.textTemplate, es: data.textTemplateEs };
+    $("#invite-test").hidden = !parent();
     const texts = data.texts;
     $("#personal-texts").hidden = !texts.length;
     $("#edit-template").hidden = !parent();
@@ -408,9 +471,11 @@ export function setupInvitations({
   $("#invite-csv").addEventListener("close", clearUpload);
   const dialog = $("#send-review");
   const details = dialog.querySelector("details");
-  details.ontoggle = () => {
+  const sendLang = $("#send-language");
+  details.ontoggle = sendLang.onchange = () => {
     if (details.open)
-      dialog.querySelector("iframe").src = "/admin/api/invitations/preview";
+      dialog.querySelector("iframe").src =
+        "/admin/api/invitations/preview?lang=" + sendLang.value;
   };
   review.onclick = () => {
     reviewed = drafts().filter((g) => selected.has(g.id));
@@ -430,7 +495,7 @@ export function setupInvitations({
   };
   $("#send-confirm").onclick = () =>
     change(
-      { action: "queue", ids: reviewed.map((g) => g.id) },
+      { action: "queue", lang: sendLang.value, ids: reviewed.map((g) => g.id) },
       (r) => amount(r.queued) + " queued. You can close this page.",
     );
   $("#stop-queue").onclick = () => {

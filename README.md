@@ -23,7 +23,7 @@ Keep deployment settings in the ignored `wrangler.jsonc` file and local secrets 
 
 The invitation uses the first English or Spanish entry in the browser’s language preferences, including regional variants. It defaults to English. Open `/?lang=es` or `/?lang=en` to preview a language. Remove the parameter to return to automatic selection. Both languages share one saved draft.
 
-The RSVP form, validation messages and confirmation ticket use the selected language. Spanish ticket links reopen the form in Spanish. The host dashboard and initial invitation emails are in English.
+The RSVP form, validation messages and confirmation ticket use the selected language. Spanish ticket links reopen the form in Spanish. The host dashboard is in English. Parents can choose English or Spanish for each email batch or personal text. The invitation link opens the site in that language.
 
 Run `node check-language.mjs` to check language selection, screen sizes and the RSVP flow in Chromium with a local database and simulated email. Set `LANG_PREVIEWS` to a directory to save screenshots.
 
@@ -62,7 +62,9 @@ Under **Invitations**, choose **Add guest** and select email or personal text. N
 
 ### Personal texts
 
-Parents can use **Edit message** to set the shared wording. **Open text** appends that guest’s private link automatically. Choose Messages or WhatsApp, review the draft in the app and send it yourself. Use **Copy text** if the device opens an empty message. Choosing WhatsApp passes the phone number and draft, including the private link, to WhatsApp. There is no SMS provider or server-side texting.
+Use **Invitations → Test** with a parent passkey to check either language. Test emails go only to parents@lesroy.net. For a test text, enter your number and send the draft in Messages or WhatsApp. Test links open the party page without guest details. Tests leave the guest list and email queue unchanged.
+
+Parents can use **Edit message** to set the shared wording separately for each language. **Open text** appends that guest’s private link automatically. Choose Messages or WhatsApp, review the draft in the app and send it yourself. Use **Copy text** if the device opens an empty message. Choosing WhatsApp passes the phone number and draft, including the private link, to WhatsApp. There is no SMS provider or server-side texting.
 
 Return to the dashboard and choose **Mark as sent**. Both parents see the timestamp and can undo it. Opening an app leaves the status unchanged. The status records your action and cannot confirm delivery. Removing an unsent draft disables its link.
 
@@ -72,7 +74,7 @@ Anyone with the link can prefill the guest’s name and phone number. Keep it pr
 
 Only a parent passkey can start delivery. Select drafts, choose **Review & send**, check the addresses and expand **Preview the email** to see the ticket. Confirm to queue one private message per address. The page can then be closed. A parent can return pending messages to drafts. An in-flight email cannot be recalled.
 
-Apply migrations through `0007_text_invitations.sql` and deploy the Worker with its once-per-minute cron trigger. The Worker checks for a matching RSVP again at dispatch, reserves at most one send every 60 seconds, and limits the sum of queued invitations and attempts in the last 24 hours to 40. Regular RSVP confirmations are separate. The private invitation link prefills name and email. It does not submit a reply.
+Apply migrations through `0008_invitation_languages.sql` and deploy the Worker with its once-per-minute cron trigger. The Worker checks for a matching RSVP again at dispatch, reserves at most one send every 60 seconds, and limits the sum of queued invitations and attempts in the last 24 hours to 40. Regular RSVP confirmations are separate. The private invitation link prefills name and email. It does not submit a reply.
 
 Before the first deploy, create the `eo2-invitation-delivery` queue. Deploy its consumer from `wrangler.jsonc`. Configure a [Cloudflare Email Sending subscription](https://developers.cloudflare.com/email-service/reference/event-subscriptions/) for `lesroy.net` targeting this queue with `message.delivered`, `message.deferred`, `message.bounced`, `message.failed` and `message.rejected`. The Worker matches sender, recipient and provider message ID before updating an invitation. It ignores unrelated events and stores no SMTP details.
 

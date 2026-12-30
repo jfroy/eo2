@@ -2,8 +2,10 @@ import {
   listInvitations,
   changeInvitations,
   previewTicket,
+  phoneNumber,
 } from "./invitations.js";
-import { auth, currentHost } from "./auth.js";
+import { invitationEmail } from "../email.js";
+import { auth, currentHost, parents } from "./auth.js";
 import { validateGuest } from "../guest.js";
 import { exportCsv, planImport, applyImport } from "./csv.js";
 
@@ -34,7 +36,7 @@ export async function serveAdmin(request, env) {
       return await auth(request, env, path.slice("/admin/api/auth/".length));
     const host = await currentHost(request, env.DB);
     if (!host) return error("Sign in to manage RSVPs.", 401);
-    return await manage(request, env.DB, host);
+    return await manage(request, env, host);
   } catch (e) {
     if (e.message?.includes("UNIQUE constraint failed: rsvps.email"))
       return error(
@@ -45,13 +47,15 @@ export async function serveAdmin(request, env) {
   }
 }
 
-async function manage(request, db, host) {
+async function manage(request, env, host) {
+  const db = env.DB;
   const url = new URL(request.url);
   const action = url.pathname.slice("/admin/api/".length);
   const method = request.method;
   if (method === "GET") {
     if (action === "invitations") return json(await listInvitations(db, host));
-    if (action === "invitations/preview") return previewTicket();
+    if (action === "invitations/preview")
+      return previewTicket(url.searchParams.get("lang"));
     if (action === "guests") return json({ host, guests: await list(db) });
     if (action === "export.csv")
       return new Response(exportCsv(await list(db)), {
@@ -78,6 +82,35 @@ async function manage(request, db, host) {
     data = JSON.parse(raw);
   } catch {
     return error("Invalid request.");
+  }
+  if (action === "invitations/test" && method === "POST") {
+    if (!host.owner) return error("Only parents can test invitations.", 403);
+    if (!["en", "es"].includes(data?.lang))
+      return error("Choose English or Spanish.");
+    if (data.channel === "phone") {
+      const phone = phoneNumber(data.phone);
+      if (!phone)
+        return error(
+          "Use a 10-digit US number or include the country code with +.",
+        );
+      return json({ phone });
+    }
+    if (data.channel !== "email") return error("Choose email or text.");
+    // Only the shared parent inbox can receive a test. Never enqueue it or
+    // include a real guest token, even if the client supplies an address.
+    if (!(await env.LIMIT.limit({ key: "parent-invitation-tests" })).success)
+      return error("Please wait a minute before sending another test.", 429);
+    const mail = invitationEmail({ email: parents }, null, data.lang);
+    mail.subject = "[Test] " + mail.subject;
+    try {
+      await env.EMAIL.send(mail);
+    } catch {
+      return error(
+        "Couldn’t send the test. Check email delivery before retrying.",
+        503,
+      );
+    }
+    return json({ recipient: parents });
   }
   if (action === "invitations" && method === "POST") {
     const result = await changeInvitations(db, host, data);

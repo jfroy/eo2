@@ -13,7 +13,7 @@ const stale = {
 export async function listInvitations(db, host) {
   const { results } = await db
     .prepare(
-      `SELECT i.id,i.email,i.name,i.state,i.sent_at,i.attempted_at,i.delivery_status,r.going
+      `SELECT i.id,i.email,i.name,i.state,i.language,i.sent_at,i.attempted_at,i.delivery_status,r.going
  FROM invitations i LEFT JOIN rsvps r ON i.email=r.email
  WHERE i.archived_at IS NULL
  ORDER BY i.queued_at IS NOT NULL,i.queued_at,i.id`,
@@ -32,20 +32,21 @@ export async function listInvitations(db, host) {
     if (host.owner) text.url = "https://eo2.lesroy.net/#invite=t_" + text.token;
     delete text.token;
   }
-  const { body } = await db
-    .prepare("SELECT body FROM text_template WHERE id=1")
+  const { body, body_es } = await db
+    .prepare("SELECT body,body_es FROM text_template WHERE id=1")
     .first();
   return {
     invitations: results,
     texts,
     textTemplate: body,
+    textTemplateEs: body_es,
     remaining,
     dailyLimit,
   };
 }
 
-export function previewTicket() {
-  return new Response(invitationEmail({}).html, {
+export function previewTicket(lang) {
+  return new Response(invitationEmail({}, null, lang).html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-store",
@@ -58,7 +59,7 @@ export function previewTicket() {
 
 // Only a single international number can reach a messaging URI. Reject
 // extensions, multiple recipients and URL delimiters before storing it.
-function phoneNumber(value) {
+export function phoneNumber(value) {
   if (typeof value !== "string") return "";
   const phone = value.trim().replace(/[ ().-]/g, "");
   if (/^1?[2-9]\d{2}[2-9]\d{6}$/.test(phone)) return "+1" + phone.slice(-10);
@@ -270,12 +271,18 @@ export async function changeInvitations(db, host, data) {
   }
   if (!host.owner)
     return { error: "Only parents can send or cancel invitations." };
+  const lang = data?.lang === undefined ? "en" : data.lang;
+  if (!["en", "es"].includes(lang))
+    return { error: "Choose English or Spanish." };
   if (data?.action === "text-template") {
+    const column = lang === "es" ? "body_es" : "body";
     const body = typeof data.body === "string" ? data.body.trim() : "";
     if (!body || body.length > 500 || typeof data.previous !== "string")
       return { error: "Enter a message of up to 500 characters." };
     const result = await db
-      .prepare("UPDATE text_template SET body=? WHERE id=1 AND body=?")
+      .prepare(
+        `UPDATE text_template SET ${column}=? WHERE id=1 AND ${column}=?`,
+      )
       .bind(body, data.previous)
       .run();
     return result.meta.changes ? { updated: true } : stale;
@@ -322,11 +329,11 @@ export async function changeInvitations(db, host, data) {
  WITH eligible AS MATERIALIZED (
  SELECT id FROM invitations i WHERE state='draft' AND id IN (SELECT value FROM json_each(?))
  AND NOT EXISTS (SELECT 1 FROM rsvps WHERE email=i.email))
- UPDATE invitations SET state='queued',queued_at=unixepoch()
+ UPDATE invitations SET state='queued',queued_at=unixepoch(),language=?
  WHERE id IN (SELECT id FROM eligible)
  AND (SELECT count(*) FROM eligible)=? AND ${budget}+?<=?`,
     )
-    .bind(JSON.stringify(ids), ids.length, ids.length, dailyLimit)
+    .bind(JSON.stringify(ids), lang, ids.length, ids.length, dailyLimit)
     .run();
   return r.meta.changes ? { queued: r.meta.changes } : stale;
 }
@@ -361,7 +368,7 @@ export async function deliverInvitation(env) {
   AND NOT EXISTS (SELECT 1 FROM rsvps WHERE email=i.email) ORDER BY queued_at,id LIMIT 1)
  AND NOT EXISTS (SELECT 1 FROM invitations WHERE attempted_at>unixepoch()-60 OR state='sending')
  AND (SELECT count(*) FROM invitations WHERE attempted_at>unixepoch()-86400) < ?
- RETURNING id,email,name`,
+ RETURNING id,email,name,language`,
     )
     .bind(dailyLimit)
     .first();
@@ -371,7 +378,7 @@ export async function deliverInvitation(env) {
     const token = env.RSVP_LINK_KEY
       ? await sealReply(env.RSVP_LINK_KEY, { email: row.email, name: row.name })
       : null;
-    receipt = await env.EMAIL.send(invitationEmail(row, token));
+    receipt = await env.EMAIL.send(invitationEmail(row, token, row.language));
   } catch (error) {
     const rejected = [
       "E_RECIPIENT_SUPPRESSED",

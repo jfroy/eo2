@@ -17,6 +17,8 @@ try {
   );
   for (const [theme, width, going, lang = "en"] of [
     ["light", 640, "invite"],
+    ["dark", 393, "invite", "es"],
+    ["no-styles", 320, "invite", "es"],
     ["dark", 393, "invite"],
     ["no-styles", 320, "invite"],
     ["light", 640, "yes"],
@@ -67,7 +69,9 @@ try {
     const button = page.getByRole("link", {
       name:
         lang === "es"
-          ? "Cambiar respuesta →"
+          ? inviting
+            ? "Ver invitación →"
+            : "Cambiar respuesta →"
           : inviting
             ? "View party & RSVP →"
             : "Update RSVP →",

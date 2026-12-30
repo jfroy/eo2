@@ -213,6 +213,29 @@ try {
   await page.locator("#identity").waitFor();
   await click("#sharing [data-close]");
   await click("#show-invites");
+  const beforeTests = mail.length;
+  await click("#invite-test");
+  await page.selectOption("#test-language", "es");
+  await click("#test-form .primary");
+  await page.getByText(/Test email submitted/).waitFor();
+  assert.deepEqual(mail.at(-1).to, ["parents@lesroy.net"]);
+  assert.match(mail.at(-1).text, /¡Te invitamos!/);
+  await click("#invite-test");
+  await page.selectOption("#test-form [name=channel]", "phone");
+  await page.fill("#test-form [name=phone]", "4155550124");
+  await click("#test-form .primary");
+  await page.getByText("Test text", { exact: true }).waitFor();
+  assert.ok(await page.isHidden("#mark-text"));
+  assert.match(
+    await page.textContent("#text-body"),
+    /¡Todos a bordo![^]*lang=es$/,
+  );
+  assert.match(
+    await page.getAttribute("#messages-link", "href"),
+    /^sms:\+14155550124/,
+  );
+  assert.equal(mail.length, beforeTests + 1);
+  await click("#text-editor [data-close]");
   await click("#invite-add");
   await page.selectOption("#channel", "phone");
   await page.fill("#add-invite [name=phone]", "(415) 555-0123");
@@ -231,7 +254,7 @@ try {
   assert.equal(message, body + "\n" + textLink);
   assert.match(
     textLink,
-    /^https:\/\/eo2\.lesroy\.net\/#invite=t_[a-f0-9]{32}$/,
+    /^https:\/\/eo2\.lesroy\.net\/\?lang=en#invite=t_[a-f0-9]{32}$/,
   );
   const whatsapp = new URL(await page.getAttribute("#whatsapp-link", "href"));
   assert.equal(
@@ -247,6 +270,15 @@ try {
     await page
       .locator("#text-editor")
       .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
+  await page.selectOption("#text-language", "es");
+  const spanish = await page.textContent("#text-body");
+  assert.ok(spanish.endsWith(textLink.replace("lang=en", "lang=es")));
+  assert.equal(
+    new URL(await page.getAttribute("#whatsapp-link", "href")).searchParams.get(
+      "text",
+    ),
+    spanish,
   );
   await snap("personal-text");
   await click("#text-editor [data-close]");
@@ -332,10 +364,19 @@ try {
   const ticket = page.frameLocator("#send-review iframe");
   await ticket.getByText("You’re invited!").waitFor();
   await ticket.locator(".day-train").evaluate((el) => el.decode());
+  await page.selectOption("#send-language", "es");
+  await ticket.getByText("¡Te invitamos!").waitFor();
   await snap("send-review");
   await click("#send-confirm");
   await page.getByText(/3 invitations queued/).waitFor();
   assert.equal(await page.locator('[data-state="queued"]').count(), 3);
+  assert.equal(
+    await page
+      .locator("#invite-list")
+      .getByText("Español", { exact: true })
+      .count(),
+    3,
+  );
   assert.equal(await page.isDisabled("#review-send"), true);
   page.once("dialog", (d) => d.accept());
   await click("#stop-queue");

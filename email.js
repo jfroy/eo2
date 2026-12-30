@@ -90,14 +90,15 @@ export async function openReply(secret, token) {
 }
 
 export function confirmation(guest, token, lang = "en") {
-  return ticket(guest, token, false, lang === "es");
+  return ticket(guest, token, false, lang);
 }
 
-export function invitationEmail(guest, token) {
-  return ticket(guest, token, true);
+export function invitationEmail(guest, token, lang) {
+  return ticket(guest, token, true, lang);
 }
 
-function ticket({ email, going, adults, kids }, token, inviting, es = false) {
+function ticket({ email, going, adults, kids }, token, inviting, lang) {
+  const es = lang === "es";
   const { date, time } = partyDetails(es ? "es" : "en");
   const trainName = "The EO Express";
   const birthday = es ? "El segundo cumpleaños de EO" : "EO’s 2nd birthday";
@@ -109,22 +110,37 @@ function ticket({ email, going, adults, kids }, token, inviting, es = false) {
   const url =
     invitation +
     (inviting
-      ? "/" + (token ? "#invite=" + token : "")
+      ? (es ? "/?lang=es" : lang === "en" ? "/?lang=en" : "/") +
+        (token ? "#invite=" + token : "")
       : (es ? "/?lang=es#rsvp" : "/#rsvp") + (token ? "=" + token : ""));
   const { title, subject, description, summary, update, stub, party, action } =
     inviting
-      ? {
-          title: "You’re invited!",
-          subject: "You’re invited! 🚂 All aboard for EO’s 2nd birthday",
-          description: "Birthday invitation",
-          summary:
-            "All aboard The EO Express! Join us at Balboa Park to celebrate EO turning two.",
-          update:
-            "We’d love to see you there! Take a look at the party details and let us know if you can make it.",
-          stub: "Boarding pass",
-          party: "You and your family",
-          action: "View party &amp; RSVP",
-        }
+      ? es
+        ? {
+            title: "¡Te invitamos!",
+            subject:
+              "¡Todos a bordo! 🚂 Invitación al segundo cumpleaños de EO",
+            description: "Invitación de cumpleaños",
+            summary:
+              "¡Todos a bordo de The EO Express! Ven a Balboa Park a celebrar los dos años de EO.",
+            update:
+              "¡Nos encantaría verte! Consulta los detalles de la fiesta y cuéntanos si puedes venir.",
+            stub: "Pase de abordaje",
+            party: "Tú y tu familia",
+            action: "Ver invitación",
+          }
+        : {
+            title: "You’re invited!",
+            subject: "You’re invited! 🚂 All aboard for EO’s 2nd birthday",
+            description: "Birthday invitation",
+            summary:
+              "All aboard The EO Express! Join us at Balboa Park to celebrate EO turning two.",
+            update:
+              "We’d love to see you there! Take a look at the party details and let us know if you can make it.",
+            stub: "Boarding pass",
+            party: "You and your family",
+            action: "View party &amp; RSVP",
+          }
       : es
         ? {
             title: attending ? "¡Todos a bordo!" : "¡Te vamos a extrañar!",

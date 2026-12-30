@@ -421,3 +421,59 @@ test("Personal texts have private, revocable prefill links and independent sent 
   assert.ok((await run({ action: "remove-text", id })).removed);
   assert.equal((await post("/prefill", { token })).status, 400);
 });
+
+test("Only parents can test and only the shared inbox receives email", async (t) => {
+  const { api, helper, run, mail } = await fixture(t);
+  const before = await run();
+  const send = (data, cookie) => api(data, cookie, origin, "/test");
+  const data = { channel: "email", email: "guest@example.org", lang: "es" };
+  assert.equal((await send(data, "")).status, 401);
+  assert.equal((await send(data, helper)).status, 403);
+  assert.equal((await send({ ...data, lang: "fr" })).status, 400);
+  assert.equal(
+    (await send({ channel: "phone", lang: "es", phone: "invalid" })).status,
+    400,
+  );
+  assert.deepEqual(
+    await (
+      await send({ channel: "phone", lang: "es", phone: "4155550111" })
+    ).json(),
+    { phone: "+14155550111" },
+  );
+  assert.equal(mail.length, 0);
+  for (const lang of ["es", "en"]) {
+    assert.equal((await send({ ...data, lang })).status, 200);
+    const ticket = mail.at(-1);
+    assert.deepEqual(ticket.to, ["parents@lesroy.net"]);
+    assert.ok(ticket.subject.startsWith("[Test] "));
+    assert.equal(ticket.text.split("\n").at(-1), origin + "/?lang=" + lang);
+    assert.doesNotMatch(ticket.html, /#invite=/);
+    assert.match(
+      ticket.html,
+      lang === "es" ? /¡Te invitamos!/ : /You’re invited!/,
+    );
+  }
+  assert.deepEqual(await run(), before);
+});
+
+test("Spanish template edits are independent and queued mail retains its language", async (t) => {
+  const { run, add, list, tick, mail } = await fixture(t);
+  const before = await run();
+  const edit = {
+    action: "text-template",
+    lang: "es",
+    body: "¡Ven a la fiesta!",
+    previous: before.textTemplateEs,
+  };
+  assert.ok((await run(edit)).updated);
+  assert.ok((await run(edit)).error);
+  assert.equal((await run()).textTemplate, before.textTemplate);
+  assert.equal((await run()).textTemplateEs, edit.body);
+  const ids = await add(1);
+  assert.ok((await run({ action: "queue", ids, lang: "fr" })).error);
+  assert.equal((await run({ action: "queue", ids, lang: "es" })).queued, 1);
+  assert.equal((await list())[0].language, "es");
+  await tick();
+  assert.match(mail[0].text, /¡Te invitamos!/);
+  assert.match(mail[0].text, /\?lang=es#invite=.+/);
+});
