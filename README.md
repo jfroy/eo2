@@ -36,6 +36,14 @@ Run `node check-language.mjs` to check language selection, screen sizes and the 
 5. Production uses the Worker secret `RSVP_LINK_KEY` for email links. Preserve it on redeploy. For a new environment only, generate a new 32-byte key with `openssl rand -base64 32 | npx wrangler secret put RSVP_LINK_KEY`. For local email links use a separate base64-encoded 32-byte key in `.dev.vars`. Without a key the email uses the ordinary form link.
 6. Run `npx wrangler deploy` for eo2.lesroy.net. Test a yes and a decline with your own address and check the inbox before sharing.
 
+Always publish with Wrangler. A coding agent can also publish through the Cloudflare connector, but that route is limited and riskier, so keep it for emergencies when nobody can sign in to Wrangler:
+
+- It can only publish changes to files under `public/`. It can't publish changes to the Worker, email, migrations, settings or `public/party.js`.
+- It replaces Wrangler's single command with several manual API calls against production. A mistake there can drop a binding or the `RSVP_LINK_KEY` secret.
+- It reuses whatever Worker code is live instead of building it from this repository.
+
+[AGENTS.md](AGENTS.md) has the steps for both routes.
+
 ## Host dashboard
 
 Open [the guest list](https://eo2.lesroy.net/admin) and choose **Set up or replace a passkey**. Enter `parents@lesroy.net` and open the private email link on the device where you want to save the passkey. Each parent requests a separate link. A link works once for 15 minutes. The same process lets you recover access. Once signed in, revoke any lost passkey under **Host access**. Creating another passkey leaves the others active.
