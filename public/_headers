@@ -1,11 +1,11 @@
+/*
+  X-Robots-Tag: noindex
 /admin
   X-Frame-Options: DENY
   Cache-Control: private, no-store
-  X-Robots-Tag: noindex
 /admin/*
   X-Frame-Options: DENY
   Cache-Control: private, no-store
-  X-Robots-Tag: noindex
 /lilita.woff2
   Cache-Control: public, max-age=86400
 /nunito.woff2
