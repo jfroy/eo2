@@ -58,11 +58,21 @@ Run `node check-admin.mjs` to test mobile and desktop in Chromium with virtual a
 
 ## Birthday invitations
 
-Under **Invitations**, hosts can add an email and optional name or import a CSV of up to 100 recipients and 64 KB. Use `email,name`, `email`, or a plain list of addresses, one per line. Check the preview before saving drafts. Adding a draft leaves the attendance totals unchanged. Duplicate addresses and existing replies are skipped.
+Under **Invitations**, choose **Add guest** and select email or personal text. Names are optional. CSV imports accept up to 100 recipients and 64 KB. Use `email,phone,name` with exactly one destination per row, or omit unused columns. A plain list of email addresses also works. Use a 10-digit US number or include + and the country code. The preview skips duplicate destinations and email addresses with existing replies. Text invitations are tracked separately from email addresses and RSVP totals.
+
+### Personal texts
+
+Parents can use **Edit message** to set the shared wording. **Open text** appends that guest’s private link automatically. Choose Messages or WhatsApp, review the draft in the app and send it yourself. Use **Copy text** if the device opens an empty message. Choosing WhatsApp passes the phone number and draft, including the private link, to WhatsApp. There is no SMS provider or server-side texting.
+
+Return to the dashboard and choose **Mark as sent**. Both parents see the timestamp and can undo it. Opening an app leaves the status unchanged. The status records your action and cannot confirm delivery. Removing an unsent draft disables its link.
+
+Anyone with the link can prefill the guest’s name and phone number. Keep it private. The guest supplies an email to submit or update an RSVP and receives confirmation by email. Their email and RSVP are never returned by the text link.
+
+### Email invitations
 
 Only a parent passkey can start delivery. Select drafts, choose **Review & send**, check the addresses and expand **Preview the email** to see the ticket. Confirm to queue one private message per address. The page can then be closed. A parent can return pending messages to drafts. An in-flight email cannot be recalled.
 
-Apply migrations through `0006_archive_failed_invitations.sql` and deploy the Worker with its once-per-minute cron trigger. The Worker checks for a matching RSVP again at dispatch, reserves at most one send every 60 seconds, and limits the sum of queued invitations and attempts in the last 24 hours to 40. Regular RSVP confirmations are separate. The private invitation link prefills name and email. It does not submit a reply.
+Apply migrations through `0007_text_invitations.sql` and deploy the Worker with its once-per-minute cron trigger. The Worker checks for a matching RSVP again at dispatch, reserves at most one send every 60 seconds, and limits the sum of queued invitations and attempts in the last 24 hours to 40. Regular RSVP confirmations are separate. The private invitation link prefills name and email. It does not submit a reply.
 
 Before the first deploy, create the `eo2-invitation-delivery` queue. Deploy its consumer from `wrangler.jsonc`. Configure a [Cloudflare Email Sending subscription](https://developers.cloudflare.com/email-service/reference/event-subscriptions/) for `lesroy.net` targeting this queue with `message.delivered`, `message.deferred`, `message.bounced`, `message.failed` and `message.rejected`. The Worker matches sender, recipient and provider message ID before updating an invitation. It ignores unrelated events and stores no SMTP details.
 

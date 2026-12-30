@@ -20,7 +20,10 @@ try {
     const req = route.request(),
       url = new URL(req.url());
     if (url.origin !== origin) return route.abort();
-    if (url.pathname.startsWith("/admin/api/")) {
+    if (
+      url.pathname.startsWith("/admin/api/") ||
+      url.pathname.startsWith("/api/")
+    ) {
       if (url.pathname.endsWith("/finish")) finish = req.postData();
       const response = await handle(
         new Request(req.url(), {
@@ -38,7 +41,11 @@ try {
     return route.fulfill({
       path: join(
         "public",
-        url.pathname === "/admin" ? "/admin/index.html" : url.pathname,
+        url.pathname === "/"
+          ? "/index.html"
+          : url.pathname === "/admin"
+            ? "/admin/index.html"
+            : url.pathname,
       ),
     });
   });
@@ -181,7 +188,7 @@ try {
   await click("[data-status=no]");
   assert.equal(await page.locator("tbody tr").count(), 1);
   await click(".edit");
-  await page.selectOption("select", "yes");
+  await page.selectOption("#reply select", "yes");
   await snap("edit");
   await click("#reply .primary");
   await page.getByText("RSVP updated.").waitFor();
@@ -191,7 +198,7 @@ try {
   assert.equal(await page.locator("tbody tr").count(), 1);
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    click(".actions a"),
+    click("#responses .actions a"),
   ]);
   assert.equal(download.suggestedFilename(), "eo-rsvps.csv");
   const csv = await readFile(await download.path(), "utf8");
@@ -206,6 +213,88 @@ try {
   await page.locator("#identity").waitFor();
   await click("#sharing [data-close]");
   await click("#show-invites");
+  await click("#invite-add");
+  await page.selectOption("#channel", "phone");
+  await page.fill("#add-invite [name=phone]", "(415) 555-0123");
+  await page.fill("#add-invite [name=name]", "Ana");
+  await click("#add-invite .primary");
+  await page.getByText("Text draft saved.").waitFor();
+  await click("#edit-template");
+  const body = "All aboard! EO turns 2 & you're invited 🚂";
+  await page.fill("#template-form textarea", body);
+  await click("#template-form .primary");
+  await page.getByText("Shared text message saved.").waitFor();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await click("#text-list .correct-address");
+  const message = await page.textContent("#text-body");
+  const textLink = message.split("\n").at(-1);
+  assert.equal(message, body + "\n" + textLink);
+  assert.match(
+    textLink,
+    /^https:\/\/eo2\.lesroy\.net\/#invite=t_[a-f0-9]{32}$/,
+  );
+  const whatsapp = new URL(await page.getAttribute("#whatsapp-link", "href"));
+  assert.equal(
+    whatsapp.origin + whatsapp.pathname,
+    "https://wa.me/14155550123",
+  );
+  assert.equal(whatsapp.searchParams.get("text"), message);
+  assert.equal(
+    await page.getAttribute("#messages-link", "href"),
+    "sms:+14155550123?body=" + encodeURIComponent(message),
+  );
+  assert.ok(
+    await page
+      .locator("#text-editor")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
+  await snap("personal-text");
+  await click("#text-editor [data-close]");
+  await page.getByText("Unsent", { exact: true }).waitFor();
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "userAgent", {
+      value: "Mozilla/5.0 (iPhone)",
+    }),
+  );
+  await click("#text-list .correct-address");
+  assert.equal(
+    await page.getAttribute("#messages-link", "href"),
+    "sms:+14155550123&body=" + encodeURIComponent(message),
+  );
+  await page.context().grantPermissions(["clipboard-write", "clipboard-read"]);
+  await click("#copy-text");
+  await page.getByText("Message copied.").waitFor();
+  assert.equal(
+    await page.evaluate(() => navigator.clipboard.readText()),
+    message,
+  );
+  await click("#mark-text");
+  await page.getByText("Text marked as sent.").waitFor();
+  await click("#invite-refresh");
+  await page.getByText("Undo sent").waitFor();
+  await click("#text-list .correct-address");
+  await page.getByText("Text marked as unsent.").waitFor();
+  await page.goto(textLink);
+  await page.getByText(/Check your details and use your email/).waitFor();
+  assert.equal(await page.inputValue("form [name=phone]"), "+14155550123");
+  assert.equal(await page.inputValue("form [name=name]"), "Ana");
+  assert.equal(await page.inputValue("form [name=email]"), "");
+  assert.equal(
+    await page
+      .locator("form [name=email]")
+      .evaluate((el) => el.validity.valueMissing),
+    true,
+  );
+  assert.equal(new URL(page.url()).hash, "");
+  await page.goto(origin + "/admin");
+  await click("#show-invites");
+  page.once("dialog", (d) => d.accept());
+  await click("#text-list .remove-invite");
+  await page.getByText("Text invitation removed.").waitFor();
+  console.log(
+    "Personal text template, links, prefill, tracking and undo passed",
+  );
+
   await click("#invite-add");
   await page.fill("#add-invite [name=email]", "alex@example.org");
   await click("#add-invite .primary");

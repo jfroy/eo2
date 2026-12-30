@@ -342,3 +342,82 @@ test("Remove archives only confirmed failures, including failures with an RSVP",
   assert.equal(DB.prepare("SELECT count(*) n FROM rsvps").first().n, 1);
   assert.equal(mail.length, 0);
 });
+
+test("Personal texts have private, revocable prefill links and independent sent status", async (t) => {
+  const { run, helper, env, tick, mail } = await fixture(t);
+  for (const phone of [
+    "123",
+    "+14155550123?body=x",
+    "4155550123,2125550123",
+    "abc",
+  ])
+    assert.ok((await run({ action: "add", phone })).error);
+  assert.ok(
+    (await run({ action: "add", email: "a@example.org", phone: "4155550123" }))
+      .error,
+  );
+  assert.equal(
+    (await run({ action: "add", phone: "(415) 555-0123", name: "Ana" })).added,
+    1,
+  );
+  const csv =
+    "name,phone,email\nDuplicate,+14155550123,\nLee,+44 7700 900123,\nSam,,sam@example.org";
+  const plan = await run({ action: "import", csv });
+  assert.equal(plan.skipped, 1);
+  assert.equal(
+    (await run({ action: "import", csv, apply: plan.guests })).added,
+    2,
+  );
+  const { texts, invitations, remaining, textTemplate } = await run();
+  assert.equal(invitations.length, 1);
+  assert.equal(texts.length, 2);
+  assert.notEqual(texts[0].url, texts[1].url);
+  assert.ok(!texts[0].url.includes("4155550123"));
+  assert.equal((await run(undefined, helper)).texts[0].url, undefined);
+  const edit = {
+    action: "text-template",
+    body: "Join us!",
+    previous: textTemplate,
+  };
+  assert.ok((await run(edit, helper)).error);
+  assert.ok((await run(edit)).updated);
+  assert.ok((await run(edit)).error);
+  assert.equal((await run()).textTemplate, edit.body);
+  const { id, url } = texts[0];
+  const mark = { action: "mark-text", id, sent: true, previous: null };
+  assert.ok((await run(mark, helper)).error);
+  assert.ok((await run(mark)).updated);
+  assert.ok((await run(mark)).error);
+  assert.ok((await run({ action: "remove-text", id })).error);
+  const current = await run();
+  assert.equal(current.remaining, remaining);
+  const previous = current.texts.find((g) => g.id === id).sent_at;
+  assert.ok(previous);
+  await tick();
+  assert.equal(mail.length, 0);
+  const post = (path, data) =>
+    worker.fetch(
+      new Request(origin + "/api/rsvp" + path, {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+      { ...env, LIMIT: { limit: () => ({ success: true }) } },
+    );
+  const token = new URL(url).hash.slice("#invite=".length);
+  const result = await post("/prefill", { token });
+  assert.equal(result.headers.get("cache-control"), "no-store");
+  const fields = await result.json();
+  assert.deepEqual(fields, { name: "Ana", phone: "+14155550123" });
+  assert.equal((await post("", { ...fields, going: "no" })).status, 400);
+  assert.equal(
+    (await post("", { ...fields, email: "ana@example.org", going: "no" }))
+      .status,
+    200,
+  );
+  assert.equal(mail.length, 1);
+  assert.deepEqual(mail[0].to, ["ana@example.org"]);
+  assert.ok((await run({ ...mark, sent: false, previous })).updated);
+  assert.ok((await run({ action: "remove-text", id })).removed);
+  assert.equal((await post("/prefill", { token })).status, 400);
+});

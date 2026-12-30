@@ -278,7 +278,17 @@
             </button>
           </div>
         </div>
-        <div class="delivery">
+        <section id="personal-texts" hidden>
+          <div class="delivery">
+            <div>
+              <strong id="text-count"></strong>
+              <p>Send these personally, then mark them as sent.</p>
+            </div>
+            <button id="edit-template">Edit message</button>
+          </div>
+          <ul id="text-list"></ul>
+        </section>
+        <div class="delivery" id="email-delivery">
           <div>
             <strong id="delivery-counts"></strong>
             <p id="allowance"></p>
@@ -303,12 +313,57 @@
           <svg><use href="#train" /></svg>
           <h3>Who’s coming aboard?</h3>
           <p>
-            Add an email or import a CSV to start your invitation list. Nothing
-            sends until a parent confirms.
+            Add an email or phone number, or import a CSV. Text invitations open
+            in your own messaging app.
           </p>
         </div>
       </section>
     </main>
+    <dialog id="template-editor" aria-labelledby="template-heading">
+      <form id="template-form">
+        <h2 id="template-heading">Shared text message</h2>
+        <label
+          >Message for all guests<textarea
+            name="body"
+            required
+            maxlength="500"
+            rows="5"
+          ></textarea>
+        </label>
+        <p>
+          Each guest’s private RSVP link goes on the next line automatically.
+          Changes apply to future texts.
+        </p>
+        <div class="error" role="alert"></div>
+        <footer>
+          <button data-close type="button">Cancel</button
+          ><button class="primary">Save message</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog id="text-editor" aria-labelledby="text-heading">
+      <h2 id="text-heading">Text invitation</h2>
+      <p id="text-recipient"></p>
+      <p id="text-body"></p>
+      <div class="actions">
+        <a id="messages-link" rel="noreferrer">Messages</a>
+        <a id="whatsapp-link" target="_blank" rel="noopener noreferrer"
+          >WhatsApp</a
+        >
+        <button id="copy-text">Copy text</button>
+      </div>
+      <p id="copy-status" role="status"></p>
+      <p>
+        The private link fills in this guest’s name and phone. They’ll need an
+        email to RSVP. If the message opens blank, copy and paste the text
+        above.
+      </p>
+      <div class="error" role="alert"></div>
+      <footer>
+        <button data-close>Close</button
+        ><button class="primary" id="mark-text">Mark as sent</button>
+      </footer>
+    </dialog>
     <dialog id="invite-editor" aria-labelledby="guest-heading">
       <form id="add-invite">
         <h2 id="guest-heading">Add guest</h2>
@@ -316,6 +371,23 @@
           Enter a different email address. Saving replaces the failed invitation
           on this list with a draft for the corrected address.
         </p>
+        <label id="channel-label"
+          >Invite by
+          <select id="channel">
+            <option value="email">Email</option>
+            <option value="phone">Personal text</option>
+          </select>
+        </label>
+        <label hidden
+          >Mobile number<input
+            type="tel"
+            name="phone"
+            required
+            disabled
+            maxlength="32"
+            placeholder="+1 415 555 0123"
+            autocomplete="off"
+        /></label>
         <label
           >Email<input
             type="email"
@@ -327,9 +399,7 @@
         <label
           >Name (optional)<input name="name" maxlength="90" autocomplete="off"
         /></label>
-        <p>
-          Save a draft invitation. This won’t send an email or record an RSVP.
-        </p>
+        <p>Saving a draft won’t send anything or record an RSVP.</p>
         <div class="error" role="alert"></div>
         <footer>
           <button data-close type="button">Cancel</button
@@ -340,10 +410,10 @@
     <dialog id="invite-csv" aria-labelledby="invite-csv-title">
       <h2 id="invite-csv-title">Import guests</h2>
       <p>
-        Choose up to 100 addresses in a CSV with an
-        <strong>email</strong> column and optional <strong>name</strong> column,
-        or one email per line. Duplicates and guests who already replied are
-        skipped.
+        Up to 100 guests. Use <strong>email</strong> or
+        <strong>phone</strong> per row and an optional <strong>name</strong>.
+        Include + and the country code outside the US. A plain list of emails
+        also works. Duplicate destinations and emails with RSVPs are skipped.
       </p>
       <a class="link" download="eo-invitations.csv" id="invite-template"
         >Download CSV template</a

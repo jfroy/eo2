@@ -10,7 +10,7 @@ const stale = {
     "The list or sending allowance changed. Refresh and review the recipients again.",
 };
 
-export async function listInvitations(db) {
+export async function listInvitations(db, host) {
   const { results } = await db
     .prepare(
       `SELECT i.id,i.email,i.name,i.state,i.sent_at,i.attempted_at,i.delivery_status,r.going
@@ -23,7 +23,25 @@ export async function listInvitations(db) {
     .prepare(`SELECT ? - ${budget} AS remaining`)
     .bind(dailyLimit)
     .first();
-  return { invitations: results, remaining, dailyLimit };
+  const { results: texts } = await db
+    .prepare(
+      "SELECT id,phone,name,sent_at,token FROM text_invitations ORDER BY sent_at IS NOT NULL,id",
+    )
+    .all();
+  for (const text of texts) {
+    if (host.owner) text.url = "https://eo2.lesroy.net/#invite=t_" + text.token;
+    delete text.token;
+  }
+  const { body } = await db
+    .prepare("SELECT body FROM text_template WHERE id=1")
+    .first();
+  return {
+    invitations: results,
+    texts,
+    textTemplate: body,
+    remaining,
+    dailyLimit,
+  };
 }
 
 export function previewTicket() {
@@ -38,9 +56,35 @@ export function previewTicket() {
   });
 }
 
+// Only a single international number can reach a messaging URI. Reject
+// extensions, multiple recipients and URL delimiters before storing it.
+function phoneNumber(value) {
+  if (typeof value !== "string") return "";
+  const phone = value.trim().replace(/[ ().-]/g, "");
+  if (/^1?[2-9]\d{2}[2-9]\d{6}$/.test(phone)) return "+1" + phone.slice(-10);
+  if (phone.startsWith("+1"))
+    return /^\+1[2-9]\d{2}[2-9]\d{6}$/.test(phone) ? phone : "";
+  return /^\+[2-9]\d{6,14}$/.test(phone) ? phone : "";
+}
+
 function recipient(row) {
   const email = guestEmail(row?.email);
   const name = typeof row?.name === "string" ? row.name.trim() : "";
+  if (name.length > 90 || /[\r\n]/.test(name))
+    return { error: "Use a name of up to 90 characters on one line." };
+  if (row?.phone != null && row.phone !== "") {
+    if (
+      row.email != null &&
+      (typeof row.email !== "string" || row.email.trim())
+    )
+      return { error: "Choose either email or phone for each guest." };
+    const phone = phoneNumber(row.phone);
+    return phone
+      ? { phone, name }
+      : {
+          error: "Use a 10-digit US number or include the country code with +.",
+        };
+  }
   const [local, domain] = email.split("@");
   if (
     !email ||
@@ -56,8 +100,6 @@ function recipient(row) {
       )
   )
     return { error: "Enter a valid email address." };
-  if (name.length > 90 || /[\r\n]/.test(name))
-    return { error: "Use a name of up to 90 characters on one line." };
   return { email, name };
 }
 
@@ -71,26 +113,32 @@ async function plan(db, csv) {
   if (!data.length || errors.length)
     return { error: "Check the file and quotation marks." };
   let columns = data[0].map((v) => v.trim().toLowerCase());
-  if (columns.includes("email")) data.shift();
+  if (columns.includes("email") || columns.includes("phone")) data.shift();
   else if (columns.length === 1) columns = ["email"];
-  else return { error: "Use an email column and an optional name column." };
+  else
+    return {
+      error: "Use an email or phone column and an optional name column.",
+    };
   if (
     !data.length ||
     data.length > 100 ||
     new Set(columns).size !== columns.length ||
-    columns.some((c) => !["email", "name"].includes(c))
+    columns.some((c) => !["email", "phone", "name"].includes(c))
   )
     return {
-      error: "Use 1–100 rows with email and optionally name as headers.",
+      error: "Use 1–100 rows with email or phone and an optional name.",
     };
   const existing = await db
-    .prepare("SELECT email FROM invitations UNION SELECT email FROM rsvps")
+    .prepare(
+      "SELECT email FROM invitations UNION SELECT email FROM rsvps UNION SELECT phone FROM text_invitations",
+    )
     .all();
   const seen = new Set(existing.results.map((r) => r.email.toLowerCase()));
   const guests = [];
   for (const [i, cells] of data.entries()) {
     const item = recipient({
       email: cells[columns.indexOf("email")],
+      phone: cells[columns.indexOf("phone")]?.trim(),
       name: cells[columns.indexOf("name")],
     });
     if (cells.length !== columns.length || item.error)
@@ -101,25 +149,40 @@ async function plan(db, csv) {
           " · " +
           (item.error || "Check the number of columns."),
       };
-    if (seen.has(item.email)) continue;
-    seen.add(item.email);
+    const key = item.phone ?? item.email;
+    if (seen.has(key)) continue;
+    seen.add(key);
     guests.push(item);
   }
   return { guests, skipped: data.length - guests.length };
 }
 
 async function add(db, guests) {
-  const result = await db
-    .prepare(
-      `
- INSERT INTO invitations(email,name)
- SELECT json_extract(value,'$.email'),json_extract(value,'$.name') FROM json_each(?)
- WHERE NOT EXISTS(SELECT 1 FROM rsvps WHERE email=json_extract(value,'$.email'))
- ON CONFLICT(email) DO NOTHING`,
-    )
-    .bind(JSON.stringify(guests))
-    .run();
-  return { added: result.meta.changes };
+  const rows = JSON.stringify(
+    guests.map((g) =>
+      g.phone ? { ...g, token: crypto.randomUUID().replaceAll("-", "") } : g,
+    ),
+  );
+  const results = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO invitations(email,name)
+      SELECT json_extract(value,'$.email'),json_extract(value,'$.name') FROM json_each(?)
+      WHERE json_extract(value,'$.email') IS NOT NULL
+      AND NOT EXISTS(SELECT 1 FROM rsvps WHERE email=json_extract(value,'$.email'))
+      ON CONFLICT(email) DO NOTHING`,
+      )
+      .bind(rows),
+    db
+      .prepare(
+        `INSERT INTO text_invitations(phone,name,token)
+      SELECT json_extract(value,'$.phone'),json_extract(value,'$.name'),json_extract(value,'$.token') FROM json_each(?)
+      WHERE json_extract(value,'$.phone') IS NOT NULL
+      ON CONFLICT(phone) DO NOTHING`,
+      )
+      .bind(rows),
+  ]);
+  return { added: results.reduce((n, r) => n + r.meta.changes, 0) };
 }
 
 const activeFailure =
@@ -129,6 +192,7 @@ async function correctAddress(db, data) {
   if (!Number.isSafeInteger(data.id)) return stale;
   const guest = recipient(data);
   if (guest.error) return guest;
+  if (!guest.email) return { error: "Enter a corrected email address." };
   // D1 runs the batch in one transaction. Only archive the failure if the
   // preceding INSERT actually created a draft, including on a duplicate race.
   const [insert] = await db.batch([
@@ -156,6 +220,14 @@ async function correctAddress(db, data) {
 
 export async function changeInvitations(db, host, data) {
   switch (data?.action) {
+    case "remove-text": {
+      if (!Number.isSafeInteger(data.id)) return stale;
+      const result = await db
+        .prepare("DELETE FROM text_invitations WHERE id=? AND sent_at IS NULL")
+        .bind(data.id)
+        .run();
+      return result.meta.changes ? { removed: true } : stale;
+    }
     case "correct":
       return correctAddress(db, data);
     case "archive": {
@@ -174,7 +246,11 @@ export async function changeInvitations(db, host, data) {
       const result = await add(db, [guest]);
       return result.added
         ? result
-        : { error: "That email is already on the invitation or RSVP list." };
+        : {
+            error: guest.phone
+              ? "That number is already on the text list."
+              : "That email is already on the invitation or RSVP list.",
+          };
     }
     case "import": {
       const preview = await plan(db, data.csv);
@@ -194,6 +270,33 @@ export async function changeInvitations(db, host, data) {
   }
   if (!host.owner)
     return { error: "Only parents can send or cancel invitations." };
+  if (data?.action === "text-template") {
+    const body = typeof data.body === "string" ? data.body.trim() : "";
+    if (!body || body.length > 500 || typeof data.previous !== "string")
+      return { error: "Enter a message of up to 500 characters." };
+    const result = await db
+      .prepare("UPDATE text_template SET body=? WHERE id=1 AND body=?")
+      .bind(body, data.previous)
+      .run();
+    return result.meta.changes ? { updated: true } : stale;
+  }
+  if (data?.action === "mark-text") {
+    if (
+      !Number.isSafeInteger(data.id) ||
+      typeof data.sent !== "boolean" ||
+      (data.sent
+        ? data.previous !== null
+        : !Number.isSafeInteger(data.previous))
+    )
+      return stale;
+    const result = await db
+      .prepare(
+        "UPDATE text_invitations SET sent_at=CASE WHEN ? THEN unixepoch() END WHERE id=? AND sent_at IS ?",
+      )
+      .bind(Number(data.sent), data.id, data.previous)
+      .run();
+    return result.meta.changes ? { updated: true } : stale;
+  }
   if (data?.action === "cancel") {
     const r = await db
       .prepare(

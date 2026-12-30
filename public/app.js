@@ -263,14 +263,25 @@ async function restoreLink() {
     const data = await response.json();
     if (controller.signal.aborted) return;
     if (invited) {
-      if (!data.email) throw new Error();
+      const text = !data.email && !!data.phone;
+      if (!text && !data.email) throw new Error();
       restoreLocal();
-      if (form.elements.email.value.trim().toLowerCase() !== data.email) {
+      const sameGuest = text
+        ? form.elements.phone.value === data.phone
+        : form.elements.email.value.trim().toLowerCase() === data.email;
+      if (!sameGuest) {
         form.reset();
-        form.elements.email.value = data.email;
+        form.elements.email.value = data.email || "";
+        form.elements.phone.value = data.phone || "";
         form.elements.name.value = data.name || "";
         toggle();
         remember();
+      }
+      if (text) {
+        status.textContent = es
+          ? "Revisa tus datos y usa tu correo electrónico para responder."
+          : "Check your details and use your email address to RSVP.";
+        return;
       }
       status.textContent = es
         ? "Completamos tus datos con la invitación. Envía tu respuesta para confirmar si vienes."

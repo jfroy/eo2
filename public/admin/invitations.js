@@ -1,5 +1,5 @@
 const $ = (s) => document.querySelector(s);
-const label = (g) => (g.name ? g.name + " · " + g.email : g.email);
+const label = (g) => [g.name, g.phone || g.email].filter(Boolean).join(" · ");
 const amount = (n) => n + (n === 1 ? " invitation" : " invitations");
 function deliveryState(g) {
   if (g.delivery_status === "failed" || g.delivery_status === "delivered")
@@ -42,6 +42,7 @@ export function setupInvitations({
     file = $("#invite-file");
   const selected = new Set();
   let rows = [],
+    textTemplate,
     correctingId,
     remaining = 0,
     staged,
@@ -61,6 +62,108 @@ export function setupInvitations({
     for (const box of $("#invite-list").querySelectorAll("input"))
       box.disabled = !box.checked && count >= remaining;
     $("#invite-apply").disabled = !staged;
+  }
+  const channel = $("#channel");
+  function selectChannel() {
+    const form = $("#add-invite");
+    for (const key of ["email", "phone"]) {
+      const field = form.elements[key];
+      field.disabled = key !== channel.value;
+      field.closest("label").hidden = field.disabled;
+    }
+    form.querySelector(".error").textContent = "";
+  }
+  channel.onchange = selectChannel;
+  const templateForm = $("#template-form");
+  $("#edit-template").onclick = () => {
+    templateForm.elements.body.value = textTemplate;
+    $("#template-editor").showModal();
+  };
+  templateForm.onsubmit = (event) => {
+    event.preventDefault();
+    change(
+      {
+        action: "text-template",
+        body: templateForm.elements.body.value,
+        previous: textTemplate,
+      },
+      () => "Shared text message saved.",
+    );
+  };
+  function openText(g) {
+    const body = textTemplate + "\n" + g.url;
+    $("#text-recipient").textContent = label(g);
+    $("#text-body").textContent = body;
+    const encoded = encodeURIComponent(body);
+    // Apple Messages uses &body on supported versions. Keep Copy text
+    // available because some clients only honor the recipient.
+    const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+    $("#messages-link").href =
+      "sms:" + g.phone + (apple ? "&" : "?") + "body=" + encoded;
+    $("#whatsapp-link").href =
+      "https://wa.me/" + g.phone.slice(1) + "?text=" + encoded;
+    const copyStatus = $("#copy-status");
+    copyStatus.textContent = "";
+    $("#copy-text").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(body);
+        copyStatus.textContent = "Message copied.";
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents($("#text-body"));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        copyStatus.textContent = "Use Copy on the selected text.";
+      }
+    };
+    $("#mark-text").onclick = () => markText(g);
+    $("#text-editor").showModal();
+  }
+  function markText(g) {
+    const sent = g.sent_at === null;
+    change({ action: "mark-text", id: g.id, sent, previous: g.sent_at }, () =>
+      sent ? "Text marked as sent." : "Text marked as unsent.",
+    );
+  }
+  function textLine(g) {
+    const li = item("li", "", "text-row");
+    const who = item("div", "", "invite-who");
+    who.append(item("strong", g.name || g.phone));
+    if (g.name) who.append(item("span", g.phone));
+    const badge = item("span", g.sent_at ? "Sent" : "Unsent", "badge");
+    badge.dataset.state = g.sent_at ? "sent" : "draft";
+    if (g.sent_at)
+      who.append(
+        item(
+          "small",
+          "Marked sent " + formatDate.format(g.sent_at * 1000) + " PT",
+        ),
+      );
+    li.append(who, badge);
+    const actions = item("div", "", "failure-actions");
+    if (parent()) {
+      const action = item(
+        "button",
+        g.sent_at ? "Undo sent" : "Open text",
+        "correct-address",
+      );
+      action.onclick = () => (g.sent_at ? markText(g) : openText(g));
+      actions.append(action);
+    }
+    if (!g.sent_at) {
+      const remove = item("button", "Remove", "remove-invite");
+      remove.onclick = () => {
+        if (confirm("Remove " + label(g) + " and disable their private link?"))
+          change(
+            { action: "remove-text", id: g.id },
+            () => "Text invitation removed.",
+          );
+      };
+      actions.append(remove);
+    }
+    li.append(actions);
+    return li;
   }
   function line(g) {
     const li = document.createElement("li");
@@ -154,8 +257,20 @@ export function setupInvitations({
     ).length;
     for (const id of selected)
       if (!ready.some((g) => g.id === id)) selected.delete(id);
-    $("#invite-count").textContent = rows.length;
-    $("#invite-empty").hidden = !!rows.length;
+    textTemplate = data.textTemplate;
+    const texts = data.texts;
+    $("#personal-texts").hidden = !texts.length;
+    $("#edit-template").hidden = !parent();
+    $("#text-count").textContent =
+      "Personal texts · " +
+      texts.filter((g) => g.sent_at).length +
+      " of " +
+      texts.length +
+      " sent";
+    $("#text-list").replaceChildren(...texts.map(textLine));
+    $("#email-delivery").hidden = !rows.length;
+    $("#invite-count").textContent = rows.length + texts.length;
+    $("#invite-empty").hidden = !!(rows.length + texts.length);
     $("#all-drafts").hidden = !parent() || !ready.length || !remaining;
     $("#all-drafts span").textContent =
       remaining < ready.length
@@ -175,6 +290,7 @@ export function setupInvitations({
       : "";
     review.hidden = !parent();
     $("#delivery-counts").textContent =
+      "Email · " +
       ready.length +
       (ready.length === 1 ? " draft · " : " drafts · ") +
       rows.filter(pending).length +
@@ -211,7 +327,11 @@ export function setupInvitations({
   $("#show-rsvps").onclick = () => switchView(false);
   $("#invite-refresh").onclick = () => run(refresh);
   setInterval(() => {
-    if (!panel.hidden && !document.hidden && idle() && rows.some(pending))
+    if (
+      !panel.hidden &&
+      idle() &&
+      (rows.some(pending) || !$("#personal-texts").hidden)
+    )
       run(refresh);
   }, 30000);
   all.onchange = () => {
@@ -224,7 +344,8 @@ export function setupInvitations({
     const form = $("#add-invite");
     form.reset();
     correctingId = guest?.id;
-    form.querySelector(".error").textContent = "";
+    $("#channel-label").hidden = !!guest;
+    selectChannel();
     $("#guest-heading").textContent = guest ? "Correct address" : "Add guest";
     $("#correction-note").hidden = !guest;
     if (guest) {
@@ -241,11 +362,11 @@ export function setupInvitations({
       correctingId == null
         ? { ...guest, action: "add" }
         : { ...guest, action: "correct", id: correctingId },
-      () => "Draft saved. No email sent.",
+      () => (guest.phone ? "Text draft saved." : "Draft saved. No email sent."),
     );
   };
   $("#invite-template").href = URL.createObjectURL(
-    new Blob(["email,name\r\n"], { type: "text/csv" }),
+    new Blob(["email,phone,name\r\n"], { type: "text/csv" }),
   );
   function clearUpload() {
     staged = null;

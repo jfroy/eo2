@@ -50,7 +50,17 @@ export default {
     const data = await request.json().catch(() => null);
     if (prefill) {
       try {
-        const fields = await openReply(env.RSVP_LINK_KEY, data?.token);
+        // Text links carry an opaque reference, never the phone number.
+        const token = data?.token;
+        const fields =
+          typeof token === "string" && /^t_[a-f0-9]{32}$/.test(token)
+            ? await env.DB.prepare(
+                "SELECT name,phone FROM text_invitations WHERE token=?",
+              )
+                .bind(token.slice(2))
+                .first()
+            : await openReply(env.RSVP_LINK_KEY, token);
+        if (!fields) throw new Error("Unknown invitation");
         return Response.json(fields, {
           headers: { "Cache-Control": "no-store" },
         });

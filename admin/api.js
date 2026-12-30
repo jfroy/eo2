@@ -50,7 +50,7 @@ async function manage(request, db, host) {
   const action = url.pathname.slice("/admin/api/".length);
   const method = request.method;
   if (method === "GET") {
-    if (action === "invitations") return json(await listInvitations(db));
+    if (action === "invitations") return json(await listInvitations(db, host));
     if (action === "invitations/preview") return previewTicket();
     if (action === "guests") return json({ host, guests: await list(db) });
     if (action === "export.csv")
