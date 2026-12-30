@@ -1,9 +1,18 @@
 import { createTracer } from "./renderer.js";
 import { rayQuality, rendererChoice } from "./quality.js";
 import { enableRayGeometry } from "./solids.js";
+import { enableRayPaint } from "./composite.js";
 
 // The comparison button is opt-in. Automatic selection never adds UI to the invitation.
-export function setupRays(renderer, scene, camera, sun, sky, redraw) {
+export function setupRays(
+  renderer,
+  scene,
+  camera,
+  sun,
+  sky,
+  redraw,
+  nextFrame,
+) {
   const es = document.documentElement.lang === "es";
   const requested = new URLSearchParams(location.search).get("render");
   const choice = rendererChoice(renderer.getContext(), requested);
@@ -17,7 +26,10 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
     generation = 0,
     ready = !automatic;
   let enabled = !reason;
-  if (enabled) enableRayGeometry();
+  if (enabled) {
+    enableRayGeometry();
+    enableRayPaint();
+  }
 
   function display() {
     if (!toggle) return;
@@ -39,6 +51,21 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
       redraw();
     };
     display();
+  }
+
+  // Three only reports a broken shader when it first draws.
+  async function checked(task) {
+    const previous = renderer.debug.onShaderError;
+    let failed = false;
+    renderer.debug.onShaderError = () => {
+      failed = true;
+    };
+    try {
+      await task();
+    } finally {
+      renderer.debug.onShaderError = previous;
+    }
+    if (failed) throw new Error("Shader compilation failed");
   }
 
   function fallback(why, error) {
@@ -74,19 +101,31 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
     },
     async upgrade(rasterReady, parallel) {
       if (!automatic || reason || ready) return;
+      // The CPU has nothing else to do while the raster programs link, so build
+      // the ray hierarchy then. Other drivers may link on this thread.
       if (!parallel && !(await rasterReady)) return;
       const version = generation;
       let candidate;
       try {
         performance.mark("eo-upgrade");
         candidate = createTracer(renderer, scene, camera, sun, sky);
+        // Queue the ray programs right behind the raster ones. On an iPhone they
+        // finish soon after the first frame and don't delay it.
         const linking = candidate.prepare();
         performance.mark("eo-hybrid-queued");
         await linking;
+        if (!(await rasterReady)) return candidate.dispose();
         performance.mark("eo-prepared");
-        if (parallel && !(await rasterReady)) return candidate.dispose();
+        if (version === generation)
+          await checked(() =>
+            candidate.warm(
+              quality.width,
+              async () => (await nextFrame()) && version === generation,
+            ),
+          );
+        performance.mark("eo-warm");
         // A layout change or context loss can invalidate this scene while
-        // the GPU is still linking. Never attach stale materials to it.
+        // the GPU is still linking. Never attach a stale tracer to it.
         if (version !== generation) {
           candidate.dispose();
           return this.upgrade(rasterReady, parallel);
@@ -94,7 +133,6 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
         performance.mark("eo-activate");
         ready = true;
         tracer = candidate;
-        tracer.install();
         quality.reset();
         redraw();
       } catch (error) {
@@ -109,7 +147,6 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
       tracer = null;
       try {
         tracer = createTracer(renderer, scene, camera, sun, sky);
-        tracer.install();
       } catch (error) {
         fallback("Setup failed", error);
       }
@@ -134,7 +171,6 @@ export function setupRays(renderer, scene, camera, sun, sky, redraw) {
       try {
         tracer.draw(enabled, paused ? 1080 : quality.width);
         renderer.render(scene, camera);
-        tracer.releaseSamples();
         if (failed) throw new Error("Shader compilation failed");
       } catch (error) {
         fallback("Render failed", error);

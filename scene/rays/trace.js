@@ -182,29 +182,36 @@ uniform highp sampler2D depthMap, normalMap, source, shine;
 uniform vec2 axis;
 layout(location=0) out vec4 result;
 layout(location=1) out vec4 polished;
+vec4 sum=vec4(0.);
+vec3 gloss=vec3(0.);
+float weight=0.,total=0.;
+void add(vec2 uv,vec2 offset,vec3 n,float z){
+  vec2 q=uv+offset/vec2(textureSize(source,0));
+  vec3 m=texture(normalMap,q).xyz*2.-1.;
+  float dz=abs(texture(depthMap,q).r-z),far=dot(offset,offset);
+  float w=exp(-far*.092)*smoothstep(.45,.97,dot(n,m))*(1.-smoothstep(.002,.007,dz));
+  sum+=texture(source,q)*w;
+  weight+=w;
+  float spec=w*exp(-far*.19);
+  gloss+=texture(shine,q).rgb*spec;
+  total+=spec;
+}
 void main(){
   vec2 uv=gl_FragCoord.xy/vec2(textureSize(source,0));
-  vec2 stepUV=axis/vec2(textureSize(source,0));
   float z=texture(depthMap,uv).r;
   // Nothing to smooth in the sky.
   if(z>=1.){result=vec4(0.);polished=vec4(0.);return;}
   vec3 n=texture(normalMap,uv).xyz*2.-1.;
-  vec4 sum=vec4(0.);
-  float weight=0.;
-  vec3 gloss=vec3(0.);
-  float total=0.;
-  for(int i=-4;i<=4;i++){
-    vec2 q=uv+float(i)*stepUV;
-    vec3 m=texture(normalMap,q).xyz*2.-1.;
-    float dz=abs(texture(depthMap,q).r-z);
-    float w=exp(-float(i*i)*.092)*smoothstep(.45,.97,dot(n,m))*(1.-smoothstep(.002,.007,dz));
-    sum+=texture(source,q)*w;
-    weight+=w;
-    float spec=w*exp(-float(i*i)*.19);
-    gloss+=texture(shine,q).rgb*spec;
-    total+=spec;
-  }
-  result=sum/max(.001,weight);
+  for(int i=-4;i<=4;i++) add(uv,float(i)*axis,n,z);
+  // The rim of a round sign is one pixel wide and climbs diagonally, so its
+  // neighbours are in neither the same row nor the same column.
+  if(weight<2.)
+    for(int i=0;i<25;i++){
+      vec2 at=vec2(i%5,i/5)-2.;
+      if(at.x*at.y!=0.) add(uv,at,n,z);
+    }
+  // One ray is a coin toss. Fade its shade out where too few others agree.
+  result=sum/max(2.,weight);
   polished=vec4(gloss/max(.001,total),1.);
 }
 `;

@@ -1,7 +1,9 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { Picture } from "./picture.js";
 import { rayGeometry, recordPart, bindParts } from "./rays/solids.js";
+import { addRays } from "./rays/composite.js";
 import { lampUniforms, lampDeclarations, lampLighting } from "./lamps.js";
 
 export const navy = 0x152c47,
@@ -61,11 +63,15 @@ if (
 // The finish attribute holds a surface's metalness and the power of the light
 // behind it. Negative metalness marks paint without a glossy reflection.
 // Opaque paint always has alpha 1. Only the shelter glass needs blending.
+// The same program draws the toys with and without ray tracing. On an iPhone,
+// which links one program after another, a second one takes as long as this one.
 export const matte = -1,
   foliage = -0.5;
 const maxWatts = 4;
 const { r, g, b } = lampGlow;
 class ToyPaint extends T.MeshPhongMaterial {
+  // Whether to add the ray buffers. Only the tracer turns this on.
+  traced = { value: false };
   onBeforeCompile(shader) {
     Object.assign(shader.uniforms, lampUniforms);
     shader.vertexShader =
@@ -89,12 +95,34 @@ class ToyPaint extends T.MeshPhongMaterial {
           "#include <emissivemap_fragment>",
           `totalEmissiveRadiance += vec3(${[r, g, b].map((c) => c.toFixed(6))}) * (dusk * vFinish.y * ${maxWatts}.0);`,
         );
+    addRays(shader, this.traced);
   }
   constructor(options) {
     super({ vertexColors: true, blending: T.NoBlending, ...options });
     this.defaultAttributeValues = { color: [1, 1, 1], finish: [0, 0] };
   }
 }
+// Three only builds its own shadow program during the first draw, which then
+// waits for it. This one does the same work and can link along with the others.
+export const shadowPaint = new T.RawShaderMaterial({
+  glslVersion: T.GLSL3,
+  vertexShader: `
+in vec3 position;
+uniform mat4 modelViewMatrix, projectionMatrix;
+out vec2 depth;
+void main() {
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  depth = gl_Position.zw;
+}`,
+  fragmentShader: `
+precision highp float;
+in vec2 depth;
+out vec4 encoded;
+#include <packing>
+void main() {
+  encoded = packDepthToRGBA(0.5 * depth.x / depth.y + 0.5);
+}`,
+});
 const paint = new ToyPaint({
   specular: 0x26221f,
   shininess: 25,
@@ -112,6 +140,7 @@ export function part(p, geo, c, x, y, z) {
   const m = new T.Mesh(geo, materials.get(c));
   m.position.set(x, y, z);
   m.castShadow = m.receiveShadow = true;
+  m.customDepthMaterial = shadowPaint;
   m.userData.solid = true;
   p.add(m);
   return m;
@@ -315,6 +344,7 @@ export function bake(g, metals, camera) {
   if (rayGeometry) bindParts(model, parts);
   model.userData.glazing = glazing;
   model.castShadow = model.receiveShadow = true;
+  model.customDepthMaterial = shadowPaint;
   g.add(model);
   return model;
 }
@@ -363,10 +393,7 @@ export function placard(g, x, y, z, w, h, draw) {
   draw(canvas.getContext("2d"), canvas.width, canvas.height);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
-  const m = new T.Mesh(
-    new T.PlaneGeometry(w, h),
-    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-  );
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), new Picture({ map }));
   g.add(m);
   m.position.set(x, y, z);
   return m;
@@ -383,10 +410,8 @@ grad.addColorStop(0.5, "#00000037");
 grad.addColorStop(1, "#00000000");
 ctx.fillStyle = grad;
 ctx.fillRect(0, 0, 64, 64);
-const shade = new T.MeshBasicMaterial({
+const shade = new Picture({
   map: new T.CanvasTexture(shadowCanvas),
-  transparent: true,
-  depthWrite: false,
 });
 export function shadow(p, x, y, z, w, d) {
   // Stretch only the centre of a long footprint. This keeps the shading

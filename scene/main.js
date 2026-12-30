@@ -3,7 +3,8 @@ import { lightScene } from "./lighting.js";
 import { landscape } from "./town.js";
 import { rail, road, timetable, stationClock, schoolRoute } from "./motion.js";
 import { trainCar, truck, schoolBus } from "./vehicles.js";
-import { group, white } from "./model.js";
+import { group, shadowPaint, white } from "./model.js";
+import { Picture } from "./picture.js";
 import { setupRays } from "./rays/controller.js";
 import { rasterQuality } from "./rays/quality.js";
 
@@ -47,7 +48,15 @@ sun.shadow.bias = -0.00024;
 const sky = new T.HemisphereLight(0xfffaff, 0xfadfc6, 1.53);
 scene.add(sun, sky);
 const rim = new T.DirectionalLight();
-const rays = setupRays(renderer, scene, camera, sun, sky, draw);
+const rays = setupRays(
+  renderer,
+  scene,
+  camera,
+  sun,
+  sky,
+  draw,
+  () => new Promise(afterFrame),
+);
 rim.position.set(0, 4, -6);
 scene.add(rim);
 
@@ -58,14 +67,13 @@ const train = ["engine", "gifts", "caboose"].map((type) =>
   trainCar(scene, type),
 );
 const engines = [truck(scene, true), truck(scene, false)];
+// Plain white, so the steam can share the program that draws the signs.
+const blank = new T.DataTexture(new Uint8Array(4).fill(255), 1, 1);
+blank.needsUpdate = true;
 const steam = Array.from({ length: 9 }, () => {
   const cloud = new T.Mesh(
     new T.SphereGeometry(1, 14, 10),
-    new T.MeshBasicMaterial({
-      color: white,
-      transparent: true,
-      depthWrite: false,
-    }),
+    new Picture({ color: white, map: blank }),
   );
   scene.add(cloud);
   return cloud;
@@ -86,13 +94,13 @@ export function setLighting(state) {
   // While playing, tick draws the new lighting along with the moving toys.
   if (!first && !lost && (paused || !inView)) draw();
 }
-// Start linking the shared paint program as soon as all lights are present.
-// The driver can work while the CPU merges the town and builds ray geometry.
-function linkPaint(mesh) {
-  performance.mark("eo-paint-start");
-  renderer.compile(mesh, camera, scene);
-  renderer.getContext().flush();
-}
+// The lights and vehicles already need every program except the one for the
+// balloons. The driver can link them while the font arrives and the CPU builds
+// the town.
+performance.mark("eo-paint-start");
+renderer.compile(scene, camera);
+renderer.compile(new T.Mesh(steam[0].geometry, shadowPaint), camera, scene);
+renderer.getContext().flush();
 function layout() {
   if (town) {
     town.traverse((m) => {
@@ -136,15 +144,7 @@ function layout() {
   town = group(scene);
   route = schoolRoute(width, phone);
   bus.g.scale.setScalar(phone ? 0.55 : 0.69);
-  features = landscape(
-    town,
-    camera,
-    trackPath,
-    width,
-    scale,
-    route,
-    first && parallel && !rays.active ? linkPaint : undefined,
-  );
+  features = landscape(town, camera, trackPath, width, scale, route);
   for (const { g } of engines) g.scale.setScalar(scale);
   for (const { g } of train) g.scale.setScalar(unit);
   if (lighting) lightScene(scene, lighting, sun, sky, rim, steam);

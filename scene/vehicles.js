@@ -1,6 +1,7 @@
 import { lit, headlights, lightbar, taillight } from "./lighting.js";
 import { Lamp } from "./lamps.js";
-import { CanvasTexture, Sprite, SpriteMaterial } from "three";
+import { CanvasTexture, Sprite } from "three";
+import { Picture } from "./picture.js";
 import {
   group,
   box,
@@ -378,9 +379,7 @@ export function schoolBus(parent) {
       const lens = ball(g, red, x, 2.481, side * 0.69, 0.154, 0.149, 0.154);
       lens.userData.solid = false;
       lens.material = lens.material.clone();
-      const halo = new Sprite(
-        new SpriteMaterial({ map: texture, depthWrite: false }),
-      );
+      const halo = new Sprite(new Picture({ sprite: true, map: texture }));
       halo.position.copy(lens.position);
       halo.scale.setScalar(1.05);
       g.add(halo);

@@ -55,6 +55,7 @@ function report() {
     "GPU wait Δ": difference("frame", "submit"),
     "Hybrid prep Δ": difference("prepared", "upgrade"),
     "Hybrid link Δ": difference("prepared", "hybrid-queued"),
+    "Hybrid warm-up Δ": difference("warm", "prepared"),
     "Wait after raster Δ": difference("activate", "frame"),
     "Hybrid draw Δ": difference("hybrid-submit", "activate"),
     "Hybrid GPU wait Δ": difference("hybrid", "hybrid-submit"),
@@ -74,7 +75,7 @@ function show(current) {
     <summary>Startup test · ${mode}</summary>
     <div>
       <table><thead><tr><th>Time in ms</th><th>First</th><th>Reload</th></tr></thead><tbody></tbody></table>
-      <p>Times from navigation. Δ shows duration. Hybrid prep can overlap raster startup. GPU completion is sampled once per frame.</p>
+      <p>Times from navigation. Δ shows duration. Hybrid prep starts during raster startup. GPU completion is sampled once per frame.</p>
       <button type="button" class="reload">Test reload</button>
       <button type="button" class="copy">Copy results</button>
       <p role="status"></p>

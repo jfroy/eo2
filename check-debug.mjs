@@ -201,8 +201,8 @@ try {
   assert.equal(await metric("Renderer").nth(1).innerText(), "Hybrid");
   assert.equal(await metric("Parallel shaders").nth(1).innerText(), "Yes");
   assert.ok(Number(await metric("Early shader start").nth(1).innerText()) >= 0);
-  // The five programs are paint, decals, sprites, steam and balloons.
-  assert.equal(await metric("Queued programs").nth(1).innerText(), "5");
+  // The four programs are paint, pictures (signs, steam, glows), shadows and balloons.
+  assert.equal(await metric("Queued programs").nth(1).innerText(), "4");
   const { order, programs, late } = await page.evaluate(() => {
     // Equal timestamps are common with reduced timer precision.
     const marks = performance.getEntriesByType("mark").map((m) => m.name);
@@ -210,21 +210,27 @@ try {
     const links = marks.flatMap((name, i) => (name === "test-link" ? [i] : []));
     return {
       order:
+        t("upgrade") <= t("compiled") &&
         t("hybrid-queued") <= t("compiled") &&
-        t("activate") >= Math.max(t("prepared"), t("frame")),
+        t("frame") <= t("warm") &&
+        t("prepared") <= t("warm") &&
+        t("warm") <= t("activate"),
       programs: links.filter(
         (n) => n >= t("upgrade") && n <= t("hybrid-queued"),
       ).length,
-      late: links.filter((n) => n > t("submit") && n <= t("hybrid-submit"))
-        .length,
+      late: links.filter(
+        (n) =>
+          (n > t("compiled") && n <= t("frame")) ||
+          (n > t("hybrid-queued") && n <= t("hybrid-submit")),
+      ).length,
     };
   });
   assert.ok(
     order,
-    "Queue the hybrid programs while raster links, then wait for raster to finish",
+    "Queue the hybrid programs behind the raster ones and warm them up after the first frame",
   );
-  assert.equal(programs, 4, "Lighting, normals, trace and filter programs");
-  assert.equal(late, 0, "No shaders should first link during the hybrid draw");
+  assert.equal(programs, 3, "Normals, trace and filter programs");
+  assert.equal(late, 0, "No shaders should first link during a draw");
   const elapsed = await metric("First 3D frame").nth(1).innerText();
   assert.ok(
     Number(elapsed) > 0 &&

@@ -1,5 +1,6 @@
 import * as T from "three";
 import { Lamp, Beam, connectLamps, lampUniforms } from "./lamps.js";
+import { Picture } from "./picture.js";
 import { fuse, lampGlow, glassDimming } from "./model.js";
 
 const haloCanvas = document.createElement("canvas");
@@ -12,18 +13,15 @@ gradient.addColorStop(0.46, "#ffd38642");
 gradient.addColorStop(1, "#ffc36400");
 ctx.fillStyle = gradient;
 ctx.fillRect(0, 0, 64, 64);
-const bloom = new T.SpriteMaterial({
+const bloom = new Picture({
+  sprite: true,
   map: new T.CanvasTexture(haloCanvas),
-  depthWrite: false,
   blending: T.AdditiveBlending,
-  transparent: true,
 });
 // The town never turns, so its halos can share one mesh facing the camera.
-const townBloom = new T.MeshBasicMaterial({
+const townBloom = new Picture({
   map: bloom.map,
-  depthWrite: false,
   blending: T.AdditiveBlending,
-  transparent: true,
 });
 export function bakeHalos(town, ground, camera) {
   const sprites = [];

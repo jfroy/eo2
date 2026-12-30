@@ -604,15 +604,7 @@ function playground(ground, route, unit) {
   }
 }
 
-export function landscape(
-  scene,
-  camera,
-  trackPath,
-  width,
-  scale,
-  route,
-  lightsReady,
-) {
+export function landscape(scene, camera, trackPath, width, scale, route) {
   const ground = group(scene);
   const town = group(ground);
   town.scale.setScalar(scale);
@@ -715,7 +707,6 @@ export function landscape(
     return lamp;
   });
   const balloons = balloonBunch(town);
-  lightsReady?.(base);
   matte.traverse((m) => {
     m.userData.matte = true;
   });
