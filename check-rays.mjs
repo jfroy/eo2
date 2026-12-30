@@ -61,6 +61,14 @@ try {
     assert.equal(await toggle.isEnabled(), true);
     console.log("Ray tracing, relighting and comparison at", width);
   }
+  // The town is rebuilt on each side of the phone breakpoint. The traced view
+  // must match a page that opened at this size.
+  const resized = await frame();
+  await page.reload();
+  await animation.waitFor();
+  assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+  assert.ok(resized.equals(await frame()), "Keep tracing after a new layout");
+  console.log("Ray tracing after a layout change passed");
   await animation.click();
   await page.waitForTimeout(1200);
   const moving = await frame();

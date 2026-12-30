@@ -1,4 +1,6 @@
 import * as T from "three";
+import { Lamp, Beam, connectLamps, lampUniforms } from "./lamps.js";
+import { fuse, lampGlow, glassDimming } from "./model.js";
 
 const haloCanvas = document.createElement("canvas");
 haloCanvas.width = haloCanvas.height = 64;
@@ -16,6 +18,31 @@ const bloom = new T.SpriteMaterial({
   blending: T.AdditiveBlending,
   transparent: true,
 });
+// The town never turns, so its halos can share one mesh facing the camera.
+const townBloom = new T.MeshBasicMaterial({
+  map: bloom.map,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+  transparent: true,
+});
+export function bakeHalos(town, ground, camera) {
+  const sprites = [];
+  town.updateWorldMatrix(true, true);
+  town.traverse((m) => {
+    if (m.isSprite && m.material === bloom) sprites.push(m);
+  });
+  const center = new T.Vector3(),
+    size = new T.Vector3();
+  const quads = sprites.map((sprite) => {
+    sprite.getWorldPosition(center);
+    sprite.getWorldScale(size);
+    return new T.PlaneGeometry(size.x, size.y)
+      .applyQuaternion(camera.quaternion)
+      .translate(...center.toArray());
+  });
+  for (const sprite of sprites) sprite.removeFromParent();
+  return fuse(ground, quads, townBloom);
+}
 
 function halo(parent, x, y, z, size, material = bloom) {
   const sprite = new T.Sprite(material);
@@ -63,10 +90,9 @@ export function lightbar(blue, red) {
   const warm = vehicleLamp(red, 0xff0b0b, 1.66);
   cold.position.y += 0.14;
   warm.position.y += 0.14;
-  // One local light follows the active half of the bar. Keeping the light
-  // count constant avoids compiling a shader on each flash.
+  // One local light follows the active half of the bar.
   const cab = blue.parent;
-  const spill = new T.PointLight(0xffffff, 0, 3.6, 2);
+  const spill = new Lamp(0xffffff, 3.6);
   cab.add(spill);
   return (time, lamps) => {
     const wave = Math.cos(time * 10);
@@ -91,10 +117,12 @@ const signalBloom = bloom.clone();
 // so the grass and passing train pick up the same red or green as the lens.
 export function signalLight(post, scale) {
   const glow = new T.Sprite(signalBloom);
-  const spill = new T.PointLight(0xffffff, 0, 3.7 * scale, 2);
+  const spill = new Lamp(0xffffff, 3.7 * scale);
   glow.scale.set(2.12, 2.12, 1);
   post.add(glow, spill);
-  return (lens, lamps) => {
+  illuminate.moving = [glow, spill];
+  return illuminate;
+  function illuminate(lens, lamps) {
     glow.position.copy(lens.position);
     glow.position.z += 0.09;
     glow.material.color.copy(lens.material.color);
@@ -104,19 +132,17 @@ export function signalLight(post, scale) {
     spill.position.z += 0.43;
     spill.color.copy(lens.material.color);
     spill.intensity = 4.1 * lamps * scale ** 2;
-  };
+  }
 }
 
-// Exclude lamp glass from the baked paint so it can emit light at dusk.
+// Lamp glass emits light at dusk. The power is baked into the toy's vertices.
 export function lit(mesh, power = 1, glow = 0) {
-  mesh.userData.solid = false;
-  mesh.material = mesh.material.clone();
   mesh.userData.watts = power;
   if (glow) halo(mesh.parent, ...mesh.position.toArray(), glow);
   return mesh;
 }
 export function lantern(parent, x, y, z, power = 7, range = 5.8) {
-  const light = new T.PointLight(0xffc26a, 0, range, 2);
+  const light = new Lamp(0xffc26a, range);
   light.position.set(x, y, z);
   light.userData.power = power;
   parent.add(light);
@@ -128,9 +154,8 @@ export function headlights(parent, x, y, offset) {
   const train = offset === 0;
   for (const z of train ? [0] : [-offset, offset])
     halo(parent, x + 0.09, y, z, train ? 1.95 : 1.19);
-  const light = new T.SpotLight(
+  const light = new Beam(
     0xffe3aa,
-    0,
     train ? 8 : 5.5,
     train ? 0.46 : 0.62,
     0.81,
@@ -172,6 +197,9 @@ export function lightScene(scene, state, sun, sky, rim, steam) {
   rim.intensity = 0.59 - night * 0.25;
   bloom.opacity = lamps * 0.9;
   bloom.visible = lamps > 0.01;
+  townBloom.opacity = bloom.opacity;
+  townBloom.visible = bloom.visible;
+  lampUniforms.dusk.value = lamps;
   for (const puff of steam)
     puff.material.color.copy(tint(0xfffdf1, 0x94acd6, night));
   // Three scales light positions with the toys, but distances and luminous
@@ -184,14 +212,11 @@ export function lightScene(scene, state, sun, sky, rim, steam) {
       m.distance = m.userData.range * scale;
       m.intensity = m.userData.power * scale ** 2 * lamps;
     }
-    if (m.userData.watts) {
-      const power = m.userData.watts;
-      m.material.emissive.set(0xffb34a).multiplyScalar(lamps * power);
-      // Cool window reflections give way to warm interiors.
-      if (!m.userData.dayColor) m.userData.dayColor = m.material.color.clone();
-      m.material.color
-        .copy(m.userData.dayColor)
-        .multiplyScalar(1 - lamps * 0.82);
+    // Match the glass in the paint shader for the ray tracer's solids.
+    for (const { color, emissive, day, watts } of m.userData.glazing ?? []) {
+      emissive.copy(lampGlow).multiplyScalar(lamps * watts);
+      color.copy(day).multiplyScalar(1 - lamps * glassDimming);
     }
   });
+  connectLamps(scene);
 }

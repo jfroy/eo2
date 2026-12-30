@@ -4,10 +4,13 @@
 // on the canvas and drawing into the offscreen, unlit normal target.
 export const normalVertex = `
 in vec3 position, normal;
+in vec2 finish;
 uniform mat4 modelViewMatrix, projectionMatrix;
 uniform mat3 normalMatrix;
 out vec3 viewNormal;
+out float gloss;
 void main(){
+  gloss=finish.x;
   viewNormal=normalize(normalMatrix * normal);
   gl_Position=projectionMatrix * (modelViewMatrix * vec4(position,1.));
 }
@@ -15,9 +18,11 @@ void main(){
 export const normalFragment = `
 precision highp float;
 in vec3 viewNormal;
+in float gloss;
 out vec4 encoded;
 void main(){
-  encoded=vec4(normalize(viewNormal)*.5+.5,1.);
+  // Mark grass, foliage and roads, which are too dull to trace a reflection.
+  encoded=vec4(normalize(viewNormal)*.5+.5,step(-.25,gloss));
 }
 `;
 
@@ -95,10 +100,16 @@ float intersect(vec3 p,vec3 d,float kind,out vec3 n) {
   return best;
 }
 
-vec3 trace(vec3 origin,vec3 dir,inout float distance) {
-  vec3 inv=reciprocal(dir);
+// Sky or lawn, for a ray that hits none of the toys.
+vec3 miss(vec3 origin,vec3 dir,float distance) {
   vec3 radiance=mix(horizon,environment,smoothstep(-.15,.8,dir.y));
   if(dir.y<-.01 && origin.y < -distance*dir.y) radiance*=vec3(.3,.63,.17);
+  return radiance;
+}
+
+vec3 trace(vec3 origin,vec3 dir,inout float distance) {
+  vec3 inv=reciprocal(dir);
+  vec3 radiance=miss(origin,dir,distance);
   int i=0;
   while(i<nodeCount) {
     vec4 lo=fetchNode(2*i),hi=fetchNode(2*i+1);
@@ -126,21 +137,26 @@ void main(){
   vec2 uv=gl_FragCoord.xy/vec2(textureSize(depthMap,0));
   float depth=texelFetch(depthMap,xy,0).r;
   if(depth>=1.){reflection=vec4(0);indirect=vec4(0);return;}
-  vec3 normal=normalize(toWorld*(texelFetch(normalMap,xy,0).xyz*2.-1.));
+  vec4 surface=texelFetch(normalMap,xy,0);
+  vec3 normal=normalize(toWorld*(surface.xyz*2.-1.));
   vec3 origin=(unproject*vec4(uv*2.-1.,depth*2.-1.,1.)).xyz+normal*.018;
   vec3 reflected=reflect(-toWorld[2],normal);
   float lengthR=15.;
-  vec3 glossy=trace(origin,reflected,lengthR);
-  // Reflect finite light sources along the unobstructed part of the ray.
-  // Widen the glint with distance for the toys' satin varnish.
-  for(int i=0;i<lampCount;i++){
-    vec3 delta=lamps[i].xyz-origin;
-    float along=dot(delta,reflected);
-    if(along<=0. || along>lengthR+.26)continue;
-    vec3 offset=delta-along*reflected;
-    float radius=.15+.075*along;
-    float kernel=exp(-dot(offset,offset)/(radius*radius));
-    glossy+=lampColors[i]*kernel*lamps[i].w/(1.+.28*along*along);
+  vec3 glossy;
+  if(surface.a<.5) glossy=miss(origin,reflected,lengthR);
+  else {
+    glossy=trace(origin,reflected,lengthR);
+    // Reflect finite light sources along the unobstructed part of the ray.
+    // Widen the glint with distance for the toys' satin varnish.
+    for(int i=0;i<lampCount;i++){
+      vec3 delta=lamps[i].xyz-origin;
+      float along=dot(delta,reflected);
+      if(along<=0. || along>lengthR+.26)continue;
+      vec3 offset=delta-along*reflected;
+      float radius=.15+.075*along;
+      float kernel=exp(-dot(offset,offset)/(radius*radius));
+      glossy+=lampColors[i]*kernel*lamps[i].w/(1.+.28*along*along);
+    }
   }
   reflection=vec4(sqrt(min(glossy*.25,vec3(1.))),1.);
 
@@ -170,6 +186,8 @@ void main(){
   vec2 uv=gl_FragCoord.xy/vec2(textureSize(source,0));
   vec2 stepUV=axis/vec2(textureSize(source,0));
   float z=texture(depthMap,uv).r;
+  // Nothing to smooth in the sky.
+  if(z>=1.){result=vec4(0.);polished=vec4(0.);return;}
   vec3 n=texture(normalMap,uv).xyz*2.-1.;
   vec4 sum=vec4(0.);
   float weight=0.;

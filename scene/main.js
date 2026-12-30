@@ -138,6 +138,7 @@ function layout() {
   bus.g.scale.setScalar(phone ? 0.55 : 0.69);
   features = landscape(
     town,
+    camera,
     trackPath,
     width,
     scale,
@@ -291,6 +292,9 @@ function draw(timestamp) {
   debug?.frame(timestamp);
 }
 
+// Hold 120, 180 and 240 Hz displays to 60 FPS. The gap is just short of one
+// frame at 75 Hz and two at 144 Hz, which would otherwise drop below 50 FPS.
+const shortestFrame = 12.8;
 let lost = false,
   paused = reduced.matches,
   inView = true,
@@ -299,7 +303,7 @@ let lost = false,
   next = 0,
   frame = 0;
 function tick(now) {
-  if (!starting && (!last || (now - last > 14 && now >= next - 1))) {
+  if (!starting && (!last || (now - last > shortestFrame && now >= next - 1))) {
     // Keep the optional 30 FPS test on a clock, so a late callback doesn't
     // shift every subsequent deadline. Drop missed frames after a stall.
     if (comparisonInterval) {

@@ -82,7 +82,9 @@ for (let i = 0; i < 20; i++) {
 const colors = ["#ef4732", "#ffbd17", "#218ddd", "#26ab7d"];
 // Draw each cord all the way into the tilted sign's actual eyelet.
 const bunting = document.querySelector(".bunting");
+const flags = document.querySelector(".flags");
 const eyelets = document.querySelectorAll(".tag i");
+const gust = (23 * Math.PI) / 180;
 function hangFlags() {
   const {
     width,
@@ -91,6 +93,7 @@ function hangFlags() {
     height: titleHeight,
   } = bunting.getBoundingClientRect();
   const weight = width < 740 ? 3 : 4;
+  const cords = [];
   const art = [];
   eyelets.forEach((eyelet, side) => {
     const rect = eyelet.getBoundingClientRect();
@@ -99,8 +102,12 @@ function hangFlags() {
     const span = side ? width - x : x;
     const sag = y * 0.16;
     const height = (t) => 4 + (y - 4) * t + 4 * sag * t * (1 - t);
-    art.push(`<g transform="translate(${side ? width : 0},0) scale(${side ? -1 : 1},1)">
-      <path d="M0 4 Q${span / 2} ${(4 + y) / 2 + 2 * sag} ${span} ${y}" fill="none" stroke="#244360" stroke-width="${weight}"/>`);
+    cords.push(`<g transform="translate(${side ? width : 0},0) scale(${side ? -1 : 1},1)">
+      <path d="M0 4 Q${span / 2} ${(4 + y) / 2 + 2 * sag} ${span} ${y}" fill="none" stroke="#244360" stroke-width="${weight}"/></g>`);
+    // Safari only composites animated boxes, so the flags can't share the SVG.
+    art.push(
+      `<div style="transform:${side ? `translateX(${width}px) scaleX(-1)` : "none"}">`,
+    );
     // Keep the pennants outside the title, with a little bare cord by the sign.
     const run = Math.min(width * (width <= 740 ? 0.235 : 0.32), span - 26);
     const count = Math.max(
@@ -112,24 +119,26 @@ function hangFlags() {
     for (let j = 0; j < count; j++) {
       const a = ((j + 0.035) * step) / span,
         b = ((j + 0.965) * step) / span;
-      // Local y=0 runs along the string. Only the loose fabric moves.
       const rise = height(b) - height(a);
-      const halfWidth = ((b - a) * span) / 2;
-      const xMid = ((a + b) * span) / 2;
-      const yMid = (height(a) + height(b)) / 2;
-      const tip = -Math.min(step * 0.31, rise * 0.75) / halfWidth;
+      const flagWidth = (b - a) * span;
+      const tip = (-2 * Math.min(step * 0.31, rise * 0.75)) / flagWidth;
       const delay = (side ? 2 * count - j : j) * 0.15 - 4;
+      // The sway was drawn for a flag twice as wide as it is long.
+      const sway =
+        Math.atan((Math.tan(gust) * flagWidth) / 2 / flagHeight) / gust;
+      // The top edge follows the string. Only the loose fabric moves.
       art.push(`
-        <g transform="matrix(${halfWidth} ${rise / 2} 0 ${flagHeight} ${xMid} ${yMid})">
-          <g class="pennant" style="animation-delay:${delay}s;--wind:${side ? -1 : 1}">
+        <div style="left:${a * span}px;top:${height(a)}px;width:${flagWidth}px;height:${flagHeight}px;transform:matrix(1,${rise / flagWidth},0,1,0,0)">
+          <svg class="pennant" viewBox="-1 0 2 1" preserveAspectRatio="none" style="animation-delay:${delay}s;--wind:${side ? -sway : sway}">
             <path fill="${colors[(j + side) % 4]}" d="M-1 0H1L${tip} 1Z"/>
             <path fill="#fff" opacity=".13" d="M-1 0H-.24L${tip} 1Z"/>
-          </g>
-        </g>`);
+          </svg>
+        </div>`);
     }
-    art.push("</g>");
+    art.push("</div>");
   });
-  bunting.innerHTML = art.join("");
+  bunting.innerHTML = cords.join("");
+  flags.innerHTML = art.join("");
 }
 const cordObserver = new ResizeObserver(hangFlags);
 cordObserver.observe(document.querySelector(".tag"));

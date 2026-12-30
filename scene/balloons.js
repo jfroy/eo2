@@ -1,4 +1,5 @@
 import * as T from "three";
+import { Beam } from "./lamps.js";
 import { blue, red, gold, navy, group, rod } from "./model.js";
 
 // The same full-resolution surface runs in both renderers. Thin latex should
@@ -98,13 +99,13 @@ function envelope() {
       new T.Vector2(0.52 * Math.sin(a) * (1 + 0.2 * y), 0.72 + 0.685 * y),
     );
   }
-  return new T.LatheGeometry(profile, 64);
+  return new T.LatheGeometry(profile, 40);
 }
 
 export function balloonBunch(town) {
   const bunch = group(town, -5.47, 0, -3.6);
   // The lamp is fixed to the town. Let the balloons drift through its cone.
-  const spot = new T.SpotLight(0xffedd2, 0, 8, 0.63, 0.63, 2);
+  const spot = new Beam(0xffedd2, 8, 0.63, 0.63, 2);
   spot.position.copy(bunch.position).add(new T.Vector3(-2.35, 8.55, 2.55));
   spot.target.position.copy(bunch.position).y = 5.35;
   spot.userData.power = 86;
@@ -129,6 +130,7 @@ export function balloonBunch(town) {
     [0, 5.3, -0.23, gold],
   ];
   const centers = ties.map(() => new T.Vector3());
+  const moving = [bunch];
   const motion = ties.map(([x, y, z, color], i) => {
     const tether = group(bunch);
     const string = rod(tether, navy, [0, 0, 0], [x, y, z], 0.014);
@@ -150,6 +152,7 @@ export function balloonBunch(town) {
     body.userData.solid = false;
     body.position.set(x, y, z);
     tether.add(body);
+    moving.push(tether, body);
     return (t) => {
       // Each tether has constant length. The envelope rocks about the knot
       // with a little lag, so its surface normals change independently.
@@ -165,7 +168,9 @@ export function balloonBunch(town) {
     };
   });
 
-  return (t, sun, sky) => {
+  drift.moving = moving;
+  return drift;
+  function drift(t, sun, sky) {
     bunch.rotation.z = 0.093 * Math.sin(1.8 * t);
     for (const swing of motion) swing(t);
     common.toSun.value.copy(sun.position).normalize();
@@ -186,5 +191,5 @@ export function balloonBunch(town) {
       .normalize();
     common.lamp.value.copy(spot.color).multiplyScalar(spot.intensity / Math.PI);
     common.range.value = spot.distance;
-  };
+  }
 }

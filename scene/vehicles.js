@@ -1,5 +1,6 @@
 import { lit, headlights, lightbar, taillight } from "./lighting.js";
-import { CanvasTexture, Sprite, SpriteMaterial, PointLight } from "three";
+import { Lamp } from "./lamps.js";
+import { CanvasTexture, Sprite, SpriteMaterial } from "three";
 import {
   group,
   box,
@@ -293,7 +294,7 @@ export function schoolBus(parent) {
   // The cabin stays lit behind the folding door. A step light spills onto
   // the pavement as the opening widens.
   lit(box(g, navy, 0.8, 1.4, 0.15, 1.09, 1.66, 0.08), 0.54);
-  const stepLight = new PointLight(0xffce82, 0, 2.1, 2);
+  const stepLight = new Lamp(0xffce82, 2.1);
   stepLight.position.set(0.76, 1.02, 1.32);
   g.add(stepLight);
   for (const x of [0.27, 1.33]) box(g, navy, x, 1.4, 0.5, 0.07, 1.66, 0.72);

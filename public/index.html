@@ -79,6 +79,7 @@
           ></i>
         </div>
         <svg class="bunting" aria-hidden="true"></svg>
+        <div class="flags" aria-hidden="true"></div>
         <h1>
           EO
           <span
@@ -100,51 +101,33 @@
         </a>
       </div>
       <div class="playground">
-        <svg class="bay-motion" aria-hidden="true" viewBox="0 0 1440 290">
-          <defs>
-            <radialGradient id="mist">
-              <stop stop-color="#e3f3ff" stop-opacity=".78" />
-              <stop offset=".57" stop-color="#d2e3fa" stop-opacity=".42" />
-              <stop offset="1" stop-color="#cedff7" stop-opacity="0" />
-            </radialGradient>
-            <clipPath id="crown">
-              <path
-                d="M989 32l2-14Q993 8 1011 8T1031 18L1033 32Q1011 27 989 32"
-              />
-            </clipPath>
-            <linearGradient id="aurora">
-              <stop stop-color="#53ffdd" />
-              <stop offset=".25" stop-color="#39a6ff" />
-              <stop offset=".5" stop-color="#b994ff" />
-              <stop offset=".75" stop-color="#ff9bbe" />
-              <stop offset="1" stop-color="#66eeff" />
-            </linearGradient>
-          </defs>
-          <g class="water">
-            <g
-              fill="none"
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-width="3"
-            >
-              <path
-                class="ripple"
-                d="M141 184h29m9 0h5M275 196h26M369 187h23"
-              />
-              <path
-                class="ripple"
-                d="M148 195h26M209 185h20M283 207h14M376 198h16"
-              />
-              <path
-                class="ripple"
-                d="M177 206h18m9 0h6M231 216h24M281 184h19"
-              />
-              <path
-                class="ripple"
-                d="M185 193h7m9 0h14M266 211h10M291 201h15"
-              />
-            </g>
-            <g class="sailboat">
+        <div class="bay-motion" aria-hidden="true">
+          <div class="water">
+            <div>
+              <i class="ripple" style="--x: 141; --y: 184; --length: 29"></i>
+              <i class="ripple" style="--x: 179; --y: 184; --length: 5"></i>
+              <i class="ripple" style="--x: 275; --y: 196; --length: 26"></i>
+              <i class="ripple" style="--x: 369; --y: 187; --length: 23"></i>
+            </div>
+            <div>
+              <i class="ripple" style="--x: 148; --y: 195; --length: 26"></i>
+              <i class="ripple" style="--x: 209; --y: 185; --length: 20"></i>
+              <i class="ripple" style="--x: 283; --y: 207; --length: 14"></i>
+              <i class="ripple" style="--x: 376; --y: 198; --length: 16"></i>
+            </div>
+            <div>
+              <i class="ripple" style="--x: 177; --y: 206; --length: 18"></i>
+              <i class="ripple" style="--x: 204; --y: 206; --length: 6"></i>
+              <i class="ripple" style="--x: 231; --y: 216; --length: 24"></i>
+              <i class="ripple" style="--x: 281; --y: 184; --length: 19"></i>
+            </div>
+            <div>
+              <i class="ripple" style="--x: 185; --y: 193; --length: 7"></i>
+              <i class="ripple" style="--x: 201; --y: 193; --length: 14"></i>
+              <i class="ripple" style="--x: 266; --y: 211; --length: 10"></i>
+              <i class="ripple" style="--x: 291; --y: 201; --length: 15"></i>
+            </div>
+            <svg class="sailboat" viewBox="224 178 56 36">
               <path fill="#fffdf1" d="M252 181v20h-14zM255 187v14h9z" />
               <path fill="#26658a" d="M235 203h33l-6 6h-20z" />
               <path
@@ -154,42 +137,42 @@
                 stroke-linecap="round"
                 d="M228 209q6-3 12 0t12 0t12 0t12 0"
               />
-            </g>
-          </g>
-          <g class="fog" fill="url(#mist)">
-            <g class="fog-bank">
+            </svg>
+          </div>
+          <div class="fog">
+            <svg class="fog-bank" viewBox="-138 71 545 102" fill="url(#mist)">
+              <radialGradient id="mist">
+                <stop stop-color="#e3f3ff" stop-opacity=".78" />
+                <stop offset=".57" stop-color="#d2e3fa" stop-opacity=".42" />
+                <stop offset="1" stop-color="#cedff7" stop-opacity="0" />
+              </radialGradient>
               <ellipse cx="51" cy="122" rx="189" ry="51" />
               <ellipse cx="160" cy="138" rx="108" ry="32" />
               <ellipse cx="251" cy="147" rx="156" ry="23" />
-            </g>
-            <g class="fog-bank">
+            </svg>
+            <svg class="fog-bank" viewBox="-47 67 542 124" fill="url(#mist)">
               <ellipse cx="302" cy="112" rx="160" ry="45" />
               <ellipse cx="379" cy="131" rx="116" ry="32" />
               <ellipse cx="163" cy="160" rx="210" ry="31" />
-            </g>
-          </g>
-          <g class="tower-top">
-            <g clip-path="url(#crown)">
-              <rect
-                class="crown-lights"
-                x="989"
-                y="6"
-                width="130"
-                height="28"
-                fill="url(#aurora)"
-              />
-              <path
-                fill="none"
-                stroke="#fff"
-                stroke-opacity=".46"
-                stroke-width="1.5"
-                d="M989 15Q1011 9 1033 15M989 20Q1011 14 1033 20M989 25Q1011 19 1033 25M989 30Q1011 24 1033 30"
-              />
-            </g>
-          </g>
-        </svg>
+            </svg>
+          </div>
+          <div class="tower-top">
+            <div class="crown">
+              <div class="crown-lights"></div>
+              <svg viewBox="989 8 44 24">
+                <path
+                  fill="none"
+                  stroke="#fff"
+                  stroke-opacity=".46"
+                  stroke-width="1.5"
+                  d="M989 15Q1011 9 1033 15M989 20Q1011 14 1033 20M989 25Q1011 19 1033 25M989 30Q1011 24 1033 30"
+                />
+              </svg>
+            </div>
+          </div>
+        </div>
         <div class="city-lights" aria-hidden="true">
-          <svg class="beacons" viewBox="0 0 1440 290" fill="#ff422b">
+          <svg class="beacons" viewBox="76 22 296 36" fill="#ff422b">
             <path
               d="M91 37h7v6h-7zM116 37h7v6h-7zM325 37h7v6h-7zM350 37h7v6h-7z"
             />

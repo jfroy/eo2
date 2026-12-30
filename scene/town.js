@@ -1,7 +1,6 @@
 import { balloonBunch } from "./balloons.js";
-import { lit, lantern, signalLight } from "./lighting.js";
+import { lit, lantern, signalLight, bakeHalos } from "./lighting.js";
 import { road } from "./motion.js";
-import { rayGeometry } from "./rays/solids.js";
 import * as T from "three";
 import {
   box,
@@ -11,9 +10,13 @@ import {
   group,
   part,
   bake,
+  bakeShadows,
+  freeze,
+  setFinish,
   sign,
   placard,
   shadow,
+  foliage,
   navy,
   ivory,
   red,
@@ -601,7 +604,15 @@ function playground(ground, route, unit) {
   }
 }
 
-export function landscape(scene, trackPath, width, scale, route, lightsReady) {
+export function landscape(
+  scene,
+  camera,
+  trackPath,
+  width,
+  scale,
+  route,
+  lightsReady,
+) {
   const ground = group(scene);
   const town = group(ground);
   town.scale.setScalar(scale);
@@ -616,10 +627,13 @@ export function landscape(scene, trackPath, width, scale, route, lightsReady) {
     scale === 1 ? 27 : 23,
   );
   base.castShadow = false;
-  // Batch asphalt and wood together. Only the fire station road scales with town.
-  const matte = rayGeometry ? group(ground) : ground;
-  const townRoad = rayGeometry ? group(matte) : town;
-  if (rayGeometry) townRoad.scale.copy(town.scale);
+  setFinish(base.geometry, foliage);
+  // The lawn covers the whole canvas. Shade only what the toys leave visible.
+  base.renderOrder = 2;
+  // Asphalt and wood have no gloss. Only the fire station road scales with town.
+  const matte = group(ground);
+  const townRoad = group(matte);
+  townRoad.scale.copy(town.scale);
   track(matte, trackPath);
   street(town, townRoad);
   const hands = station(town);
@@ -702,12 +716,13 @@ export function landscape(scene, trackPath, width, scale, route, lightsReady) {
   });
   const balloons = balloonBunch(town);
   lightsReady?.(base);
-  if (rayGeometry) {
-    const surface = bake(matte);
-    surface.material = surface.material.clone();
-    surface.material.userData.matte = true;
-    surface.userData.solid = false;
-  }
-  bake(ground);
+  matte.traverse((m) => {
+    m.userData.matte = true;
+  });
+  // The hillside lamp's halo stays on its own, behind the passing steam.
+  bakeHalos(town, ground, camera);
+  bakeShadows(ground);
+  bake(ground, null, camera).renderOrder = 1;
+  freeze(scene, [...hands, ...doors, ...illuminate.moving, ...balloons.moving]);
   return { doors, lights, illuminate, balloons, hands };
 }

@@ -213,7 +213,7 @@ try {
         ),
         ripples: Array.from(
           document.querySelectorAll(".ripple"),
-          (el) => getComputedStyle(el).transform,
+          (el) => getComputedStyle(el).translate,
         ),
         boat: getComputedStyle(document.querySelector(".sailboat")).transform,
         clouds: Array.from(
@@ -253,7 +253,7 @@ try {
   );
   assert.ok(
     after.ripples.length &&
-      after.ripples.every((transform, i) => transform !== resting.ripples[i]),
+      after.ripples.every((place, i) => place !== resting.ripples[i]),
     "The bay should ripple",
   );
   assert.notEqual(after.boat, resting.boat, "The sailboat should rock");

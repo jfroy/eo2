@@ -4,13 +4,13 @@ import * as T from "three";
 // them into a draw call. The visible surfaces still use the detailed mesh.
 const baked = new WeakMap();
 // Set once before constructing the toys. Raster-only loads skip the extra
-// geometry descriptions and finish attributes.
+// geometry descriptions.
 export let rayGeometry = false;
 export function enableRayGeometry() {
   rayGeometry = true;
 }
 
-function describe(mesh, local) {
+function describe(mesh, local, material = mesh.material) {
   const g = mesh.geometry,
     p = g.parameters;
   let size,
@@ -37,15 +37,61 @@ function describe(mesh, local) {
   }
   if (size.lengthSq() < 0.012 || Math.min(size.x, size.y, size.z) < 0.016)
     return;
-  return { local: local.clone().scale(size), kind, material: mesh.material };
+  return { local: local.clone().scale(size), kind, material };
 }
 
-export function recordPart(parts, mesh, local) {
-  const shape = describe(mesh, local);
+export function recordPart(parts, mesh, local, material) {
+  const shape = describe(mesh, local, material);
   if (shape) parts.push(shape);
 }
 export function bindParts(mesh, parts) {
   baked.set(mesh, parts);
+}
+
+// Project the three half-axes of a solid onto each world axis.
+const world = new T.Matrix4();
+function measure({ mesh, shape }, bounds) {
+  const a = world.multiplyMatrices(mesh.matrixWorld, shape.local).elements;
+  for (let k = 0; k < 3; k++) {
+    const r = Math.abs(a[k]) + Math.abs(a[k + 4]) + Math.abs(a[k + 8]);
+    bounds.min.setComponent(k, a[12 + k] - r);
+    bounds.max.setComponent(k, a[12 + k] + r);
+  }
+}
+
+// Split where the two halves have the least surface for a ray to hit,
+// weighted by the number of solids inside.
+const box = new T.Box3(),
+  edge = new T.Vector3();
+function split(items) {
+  const count = items.length;
+  const area = new Float64Array(count);
+  let best = Infinity,
+    left,
+    right;
+  const grow = (item) => {
+    box.union(item.bounds).getSize(edge);
+    return edge.x * edge.y + edge.y * edge.z + edge.z * edge.x;
+  };
+  for (const axis of ["x", "y", "z"]) {
+    const sorted = [...items].sort((a, b) => a.center[axis] - b.center[axis]);
+    box.makeEmpty();
+    for (let i = 0; i < count - 1; i++) area[i] = grow(sorted[i]) * (i + 1);
+    box.makeEmpty();
+    let at = 0;
+    for (let i = count - 1; i > 0; i--) {
+      const cost = area[i - 1] + grow(sorted[i]) * (count - i);
+      if (cost < best) {
+        best = cost;
+        at = i;
+      }
+    }
+    if (at) {
+      left = sorted.slice(0, at);
+      right = sorted.slice(at);
+    }
+  }
+  return [left, right];
 }
 
 // A threaded, depth-first BVH. A missed node jumps past all its children.
@@ -53,37 +99,22 @@ export function bindParts(mesh, parts) {
 // the bounds of stationary objects on the opposite side of the scene.
 export function buildTree(items, nodes) {
   if (!items.length) return;
-  const node = { bounds: new T.Box3() };
+  const node = { bounds: new T.Box3(), changed: true };
   nodes.push(node);
   if (items.length === 1) {
     node.item = items[0];
   } else {
-    const centers = new T.Box3();
-    for (const item of items) centers.expandByPoint(item.center);
-    const size = centers.getSize(new T.Vector3());
-    const axis =
-      size.x >= size.y && size.x >= size.z ? "x" : size.y > size.z ? "y" : "z";
-    items.sort((a, b) => a.center[axis] - b.center[axis]);
-    const mid = items.length >> 1;
-    node.left = buildTree(items.slice(0, mid), nodes);
-    node.right = buildTree(items.slice(mid), nodes);
+    const [left, right] = split(items);
+    node.left = buildTree(left, nodes);
+    node.right = buildTree(right, nodes);
   }
   node.end = nodes.length;
   return node;
 }
 
-const world = new T.Matrix4();
 function writeLeaf(item, bounds, data, i) {
-  const { mesh, shape } = item;
   if (item.pose.changed) {
-    world.multiplyMatrices(mesh.matrixWorld, shape.local);
-    // Project the three half-axes onto each world axis.
-    const a = world.elements;
-    for (let k = 0; k < 3; k++) {
-      const r = Math.abs(a[k]) + Math.abs(a[k + 4]) + Math.abs(a[k + 8]);
-      bounds.min.setComponent(k, a[12 + k] - r);
-      bounds.max.setComponent(k, a[12 + k] + r);
-    }
+    measure(item, bounds);
     const m = world.invert().elements;
     for (let j = 0; j < 3; j++) {
       data[i++] = m[j];
@@ -92,11 +123,11 @@ function writeLeaf(item, bounds, data, i) {
       data[i++] = m[j + 12];
     }
   } else i += 12;
-  const { color, emissive } = shape.material;
+  const { color, emissive } = item.shape.material;
   data[i++] = color.r + emissive.r;
   data[i++] = color.g + emissive.g;
   data[i++] = color.b + emissive.b;
-  data[i] = shape.kind;
+  data[i] = item.shape.kind;
 }
 
 // Two RGBA texels per bounding box followed by four per primitive.
@@ -116,10 +147,10 @@ export function forest(scene) {
       poses.push(pose);
       for (const shape of parts) {
         if (!shape) continue;
-        const center = new T.Vector3()
-          .setFromMatrixPosition(shape.local)
-          .applyMatrix4(mesh.matrixWorld);
-        items.push({ shape, mesh, center, index: leaves++, pose });
+        const bounds = new T.Box3();
+        measure({ mesh, shape }, bounds);
+        const center = bounds.getCenter(new T.Vector3());
+        items.push({ shape, mesh, bounds, center, index: leaves++, pose });
       }
     });
     if (items.length)
@@ -143,11 +174,16 @@ export function forest(scene) {
       if (pose.changed) pose.last.copy(pose.mesh.matrixWorld);
     }
     first = false;
+    // Children follow their parent, so changes carry upward in one pass.
+    // The town and any toy standing still keep their bounds.
     for (let i = nodes.length - 1; i >= 0; i--) {
-      const { item, bounds, left, right, end } = nodes[i];
+      const node = nodes[i];
+      const { item, bounds, left, right, end } = node;
       const address = item ? nodes.length * 2 + item.index * 4 : -1;
       if (item) writeLeaf(item, bounds, data, address * 4);
-      else bounds.copy(left.bounds).union(right.bounds);
+      node.changed = item ? item.pose.changed : left.changed || right.changed;
+      if (!node.changed) continue;
+      if (!item) bounds.copy(left.bounds).union(right.bounds);
       const offset = i * 8;
       bounds.min.toArray(data, offset);
       bounds.max.toArray(data, offset + 4);
@@ -155,7 +191,7 @@ export function forest(scene) {
       data[offset + 7] = address;
     }
     for (const { root, start, node } of roots)
-      if (!root.visible) data[start * 8 + 3] = -node.end;
+      data[start * 8 + 3] = root.visible ? node.end : -node.end;
     texture.needsUpdate = true;
   }
   return { texture, count: nodes.length, refit };

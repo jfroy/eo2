@@ -12,8 +12,9 @@ import {
 const metalLighting = `
 #include <lights_phong_fragment>
 if (rayEnabled) {
-  material.specularColor += vMetalness * mix(vec3(.14), diffuseColor.rgb, .26);
-  material.specularShininess = mix(shininess, 105., vMetalness);
+  float metal = max(0., vFinish.x);
+  material.specularColor += metal * mix(vec3(.14), diffuseColor.rgb, .26);
+  material.specularShininess = mix(shininess, 105., metal);
 }
 `;
 
@@ -23,7 +24,7 @@ if (rayEnabled) {
 const resolve = `
 if (rayEnabled) {
   // Retain a faint highlight only while the ray pass is active.
-  if (matte) outgoingLight-=.9*reflectedLight.directSpecular;
+  if (vFinish.x < -.75) outgoingLight-=.9*reflectedLight.directSpecular;
   vec2 rayUV = gl_FragCoord.xy / viewportSize;
   vec2 size = vec2(textureSize(rayNormals,0));
   vec2 center=rayUV*size-.5;
@@ -46,7 +47,9 @@ if (rayEnabled) {
     bounce/=weight;
     outgoingLight*=1.-.68*bounce.a;
     outgoingLight+=diffuseColor.rgb*bounce.rgb*.59;
-    if (!matte) {
+    // Asphalt and plain wood have no reflection to add.
+    if (vFinish.x > -.75) {
+      float metal=max(0.,vFinish.x);
       glossy/=weight;
       // Matte grass and foliage, polished paint, metal and lacquered wood.
       float green=step(max(diffuseColor.r,diffuseColor.b)*1.22,diffuseColor.g);
@@ -57,13 +60,25 @@ if (rayEnabled) {
       float sheen=mix(.045+.22*grazing,.008,green);
       sheen+=.14*wood+.28*glass;
       vec3 tint=mix(vec3(.57)+.43*albedo,vec3(1.),glass);
-      sheen=mix(sheen,.55+.35*grazing,vMetalness);
-      tint=mix(tint,mix(albedo,vec3(1.),grazing),vMetalness);
+      sheen=mix(sheen,.55+.35*grazing,metal);
+      tint=mix(tint,mix(albedo,vec3(1.),grazing),metal);
       outgoingLight=mix(outgoingLight,glossy*tint,sheen);
     }
   }
 }
 `;
+
+// The town's paint outlives a layout change, and Three then reuses its program
+// along with these uniforms. Share them, so a new tracer only has to point them
+// at its own buffers.
+const composite = {
+  rayNormals: { value: null },
+  rayDepth: { value: null },
+  rayGloss: { value: null },
+  rayBounce: { value: null },
+  rayEnabled: { value: true },
+  viewportSize: { value: new T.Vector2() },
+};
 
 export function createTracer(renderer, scene, camera, sun, sky) {
   const surface = new T.WebGLRenderTarget(1, 1, {
@@ -80,10 +95,14 @@ export function createTracer(renderer, scene, camera, sun, sky) {
     fragmentShader: normalFragment,
     glslVersion: T.GLSL3,
   });
+  normals.defaultAttributeValues = { finish: [0, 0] };
   const tree = forest(scene);
   const lights = [];
   scene.traverse((m) => {
-    if (m.isPointLight || m.isSpotLight) lights.push(m);
+    if (m.isLamp) lights.push(m);
+    // Three counts lights per layer and looks up every shader again when
+    // the count changes. Keep it the same for the normal pass.
+    if (m.isLight) m.layers.enable(1);
   });
   const uniforms = {
     lampCount: { value: 0 },
@@ -128,14 +147,6 @@ export function createTracer(renderer, scene, camera, sun, sky) {
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), material);
   quad.frustumCulled = false;
   quad.layers.enable(1);
-  const composite = {
-    rayNormals: uniforms.normalMap,
-    rayDepth: uniforms.depthMap,
-    rayGloss: { value: blur[1].textures[1] },
-    rayBounce: { value: blur[1].texture },
-    rayEnabled: { value: true },
-    viewportSize: { value: new T.Vector2() },
-  };
   const materials = new Map();
   scene.traverse((mesh) => {
     if (
@@ -148,27 +159,17 @@ export function createTracer(renderer, scene, camera, sun, sky) {
     materials.set(mesh.material, mesh.geometry);
   });
   function finish(paint) {
-    // One lighting program for the entire town. Default metalness is zero,
-    // while the track and road opt out of glossy reflections per material.
+    // One lighting program for the entire town. The finish attribute adds
+    // metal highlights and excludes grass, tracks and roads from reflections.
     const shade = paint.onBeforeCompile;
     paint.onBeforeCompile = (shader) => {
       shade(shader);
       Object.assign(shader.uniforms, composite);
-      shader.uniforms.matte = { value: !!paint.userData.matte };
-      shader.vertexShader =
-        `attribute float metalness;
-        varying float vMetalness;
-        ` +
-        shader.vertexShader.replace(
-          "#include <color_vertex>",
-          "#include <color_vertex>\nvMetalness = metalness;",
-        );
       shader.fragmentShader =
         `
         uniform highp sampler2D rayNormals,rayDepth,rayGloss,rayBounce;
         uniform vec2 viewportSize;
-        varying float vMetalness;
-        uniform bool rayEnabled, matte;
+        uniform bool rayEnabled;
       ` +
         shader.fragmentShader
           .replace("#include <lights_phong_fragment>", metalLighting)
@@ -196,6 +197,9 @@ export function createTracer(renderer, scene, camera, sun, sky) {
   }
   function install() {
     installed = true;
+    composite.rayNormals.value = surface.texture;
+    composite.rayDepth.value = surface.depthTexture;
+    [composite.rayBounce.value, composite.rayGloss.value] = blur[1].textures;
     scene.traverse((mesh) => {
       if (materials.has(mesh.material)) mesh.layers.enable(1);
     });
