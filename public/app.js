@@ -49,13 +49,28 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) updateSky();
 });
 
-import { partyDetails } from "./party.js";
+import { calendarLinks, partyDetails } from "./party.js";
 const lang = root.lang;
 const es = lang === "es";
 const { date, time } = partyDetails(lang);
 const headers = { "Content-Type": "application/json", "Accept-Language": lang };
 for (const [key, value] of Object.entries({ date, time }))
   document.getElementById(key).textContent = value;
+for (const [name, href] of calendarLinks(lang)) {
+  const link = document.createElement("a");
+  const url = new URL(href);
+  link.setAttribute("aria-label", name);
+  if (url.pathname.endsWith(".ics")) {
+    link.href = url.pathname + url.search;
+    link.textContent = "Apple (.ics) ↓";
+  } else {
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Google ↗";
+  }
+  document.getElementById("calendar-links").append(link);
+}
 const map = document.querySelector("#park-map");
 const place = encodeURIComponent(new URL(map.href).searchParams.get("query"));
 // iPadOS can present a desktop Mac user agent.
@@ -310,7 +325,40 @@ async function restoreLink() {
   }
 }
 
+const sceneLink = document.querySelector(".rsvp-link");
+const sceneLabel = sceneLink.querySelector("span");
+const initialLabel = sceneLabel.textContent;
+const initialSubmit = button.textContent;
+let savedTimer;
+function resetConfirmation() {
+  if (!savedTimer) return;
+  clearTimeout(savedTimer);
+  savedTimer = undefined;
+  sceneLink.classList.remove("saved");
+  sceneLabel.textContent = initialLabel;
+  button.textContent = initialSubmit;
+  button.disabled = false;
+}
+function showConfirmation(confirmationSent) {
+  const saved = es ? "Respuesta guardada" : "RSVP saved";
+  button.textContent = saved;
+  savedTimer = setTimeout(resetConfirmation, 10000);
+  // Keep the email warning in view if the reply was saved without a ticket.
+  if (!confirmationSent) return;
+  sceneLabel.textContent = saved;
+  sceneLink.classList.add("saved");
+  if (location.hash === "#rsvp")
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search,
+    );
+  sceneLink.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: reduced.matches ? "instant" : "smooth" });
+}
+
 function toggle() {
+  resetConfirmation();
   const hidden = form.elements.going.value === "no";
   document.querySelector("#counts").hidden = hidden;
   for (const input of form.querySelectorAll("#counts input"))
@@ -327,6 +375,10 @@ else restoreLocal();
 window.addEventListener("hashchange", restoreLink);
 form.onsubmit = async (e) => {
   e.preventDefault();
+  if (button.disabled) return;
+  const serialize = () =>
+    JSON.stringify(Object.fromEntries(new FormData(form)));
+  const body = serialize();
   remember();
   button.disabled = true;
   status.textContent = es ? "Guardando…" : "Saving…";
@@ -334,16 +386,24 @@ form.onsubmit = async (e) => {
     const response = await fetch("/api/rsvp", {
       method: "POST",
       headers,
-      body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      body,
     });
     const data = await response.json();
+    // An edit made while saving is a new draft, not the confirmed response.
+    if (serialize() !== body) {
+      status.textContent = es
+        ? "Hay cambios sin enviar."
+        : "You have unsent changes.";
+      return;
+    }
     status.textContent = data.message;
+    if (response.ok) showConfirmation(data.confirmationSent);
   } catch {
     status.textContent = es
       ? "No pudimos confirmar tu respuesta. Vuelve a intentarlo."
       : "We couldn’t confirm your RSVP. Please try again.";
   } finally {
-    button.disabled = false;
+    button.disabled = Boolean(savedTimer);
   }
 };
 

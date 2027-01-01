@@ -1,3 +1,5 @@
+import { calendarPath } from "./public/party.js";
+import { calendarResponse } from "./calendar.js";
 import { validateGuest } from "./guest.js";
 import { serveAdmin } from "./admin/api.js";
 import { confirmation, openReply, sealReply } from "./email.js";
@@ -13,6 +15,8 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === calendarPath)
+      return calendarResponse(request, url.searchParams.get("lang"));
     if (url.pathname.startsWith("/admin/api/")) return serveAdmin(request, env);
     const prefill = url.pathname === "/api/rsvp/prefill";
     if (!prefill && url.pathname !== "/api/rsvp")
@@ -108,21 +112,25 @@ export default {
           ? await sealReply(env.RSVP_LINK_KEY, fields)
           : null;
         await env.EMAIL.send(confirmation(fields, token, lang));
-        return reply(
-          saved +
+        return Response.json({
+          confirmationSent: true,
+          message:
+            saved +
             (es
               ? " Revisa tu correo para ver la confirmación."
               : " Check your email for confirmation."),
-        );
+        });
       } catch {
         console.error("Email provider unavailable");
       }
     }
-    return reply(
-      saved +
+    return Response.json({
+      confirmationSent: false,
+      message:
+        saved +
         (es
           ? " No pudimos enviar el correo de confirmación."
           : " We couldn’t send a confirmation email."),
-    );
+    });
   },
 };

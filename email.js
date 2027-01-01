@@ -1,6 +1,4 @@
-import { partyDetails } from "./public/party.js";
-
-const invitation = "https://eo2.lesroy.net";
+import { eventDetails, calendarLinks, invitation } from "./public/party.js";
 
 // Keep the ticket readable with remote images and embedded styles disabled.
 const table = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
@@ -99,9 +97,9 @@ export function invitationEmail(guest, token, lang) {
 
 function ticket({ email, going, adults, kids }, token, inviting, lang) {
   const es = lang === "es";
-  const { date, time } = partyDetails(es ? "es" : "en");
+  const { date, time, birthday, place, city, meetingPoint, activities, gifts } =
+    eventDetails(lang);
   const trainName = "The EO Express";
-  const birthday = es ? "El segundo cumpleaños de EO" : "EO’s 2nd birthday";
   const attending = going === "yes";
   const count = (n, s) => n + " " + s + (n === 1 ? "" : "s");
   const passengers = es
@@ -177,17 +175,8 @@ function ticket({ email, going, adults, kids }, token, inviting, lang) {
         .map((hour) => hour.replaceAll(" ", "&nbsp;"))
         .join(" – ")
     : time;
-  const place = "Balboa Park";
-  const city = "San Francisco";
-  const meetingPoint = es
-    ? "Mesas de pícnic junto a los juegos"
-    : "Picnic tables near the playground";
-  const activities = es
-    ? "Castillo inflable y comida para niños y adultos"
-    : "Bounce house and food for kids and adults";
-  const gifts = es
-    ? "No se necesitan ni se esperan regalos."
-    : "No gifts needed or expected.";
+  const calendar = attending && !inviting ? calendarLinks(lang) : [];
+  const calendarTitle = es ? "Añadir al calendario" : "Add to calendar";
   return {
     from: "parents@lesroy.net",
     to: [email],
@@ -199,6 +188,9 @@ function ticket({ email, going, adults, kids }, token, inviting, lang) {
       time,
       place + ", " + city + " — " + meetingPoint,
       activities + "\n" + gifts,
+      ...(calendar.length
+        ? [calendarTitle, ...calendar.map(([name, href]) => name + ": " + href)]
+        : []),
       update,
       url,
     ].join("\n\n"),
@@ -291,6 +283,14 @@ function ticket({ email, going, adults, kids }, token, inviting, lang) {
         ${inviting || attending ? activities : es ? "¡Gracias por avisarnos!" : "Thanks for letting us know!"}
         <div style="margin-top:4px;font:14px/20px ${bodyFont}">${gifts}</div>
       </td></tr>
+      ${
+        calendar.length
+          ? `<tr><td class="ticket-line" style="border-top:1px solid #b9bbaf;padding:12px 0 0">
+        <div class="ticket-label" style="${label}">${calendarTitle}</div>
+        ${calendar.map(([name, href]) => `<a class="ticket-ink" href="${href.replaceAll("&", "&amp;")}" style="display:inline-block;padding:9px 14px 9px 0;color:#153859;font:bold 15px/22px ${bodyFont};text-decoration:underline">${name}</a>`).join(" ")}
+      </td></tr>`
+          : ""
+      }
     </table>
   </td></tr>
   <tr><td><table ${table} width="100%">${perforation(false)}${perforation(true)}</table></td></tr>

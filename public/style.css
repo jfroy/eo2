@@ -123,13 +123,35 @@ b {
   gap: 0.45em;
   vertical-align: top;
   box-shadow:
-    0 6px #af2a1a,
+    0 6px var(--button-shadow, #af2a1a),
     0 0 0 3px #fff7d8,
     0 6px 0 3px #fff7d8,
     0 4px 22px 4px rgb(255 187 52 / calc(0.12 + 0.33 * var(--night)));
   transition:
     background-color 0.18s,
     transform 0.18s;
+}
+.rsvp-link.saved {
+  background: #087553;
+  --button-shadow: #064b39;
+}
+.rsvp-link.saved .arrow {
+  display: none;
+}
+.rsvp-link.saved::before {
+  content: "";
+  width: 0.65em;
+  height: 0.32em;
+  border: solid currentColor;
+  border-width: 0 0 0.15em 0.15em;
+  transform: translateY(-0.08em) rotate(-45deg);
+}
+form .button:disabled {
+  background: #637284;
+  box-shadow: 0 6px #445261;
+  cursor: default;
+  transform: none;
+  opacity: 1;
 }
 .rsvp-link:focus-visible {
   outline: 3px solid #175eb9;
@@ -348,6 +370,23 @@ b {
 .details > div + div {
   border-left: 3px dashed var(--outline);
 }
+.calendar {
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: 800;
+}
+#calendar-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+#calendar-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-underline-offset: 3px;
+}
 .details small {
   display: block;
   margin-top: 6px;
@@ -487,6 +526,9 @@ button {
   .details > div + div {
     border: 0;
     border-top: 2px dashed var(--outline);
+  }
+  #calendar-links {
+    justify-content: flex-start;
   }
   .details svg {
     position: absolute;

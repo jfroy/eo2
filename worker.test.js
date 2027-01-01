@@ -126,7 +126,7 @@ test("RSVP persistence, confirmation, changes and failures", async (t) => {
   await submit({
     email: "guest@example.org",
     going: "no",
-    phone: "  " + phone + " ",
+    phone: "  +1\u00a0(415)\u202f555\u20110100  ",
   });
   assert.equal(savedPhone(), phone);
   assert.ok(!JSON.stringify(mail[1]).includes(phone));
@@ -154,7 +154,9 @@ test("RSVP persistence, confirmation, changes and failures", async (t) => {
   assert.equal(invalid.status, 400);
   assert.match((await invalid.json()).message, /teléfono/);
   const accepted = await submit({}, spanish);
-  assert.match((await accepted.json()).message, /¡Todos a bordo!/);
+  const saved = await accepted.json();
+  assert.equal(saved.confirmationSent, true);
+  assert.match(saved.message, /¡Todos a bordo!/);
   const ticket = mail.at(-1);
   assert.match(ticket.subject, /¡EO cumple 2 años!/);
   for (const body of [ticket.text, ticket.html]) {
@@ -171,10 +173,9 @@ test("RSVP persistence, confirmation, changes and failures", async (t) => {
   env.EMAIL.send.mock.mockImplementation(() => {
     throw Error();
   });
-  assert.match(
-    (await (await submit({ kids: 3 })).json()).message,
-    /couldn’t send/,
-  );
+  const noEmail = await (await submit({ kids: 3 })).json();
+  assert.equal(noEmail.confirmationSent, false);
+  assert.match(noEmail.message, /couldn’t send/);
   assert.equal(db.prepare("SELECT kids FROM rsvps").get().kids, 3);
   db.close();
 });
@@ -192,4 +193,52 @@ test("Adding the optional phone preserves existing registrations", () => {
   assert.equal(row.kids, 1);
   assert.equal(row.phone, null);
   db.close();
+});
+
+test("Calendar links share the park time and never include the private RSVP", async () => {
+  for (const lang of ["en", "es"]) {
+    const guest = {
+      email: "private@example.org",
+      going: "yes",
+      adults: 1,
+      kids: 1,
+    };
+    const { text, html } = confirmation(guest, "private-token", lang);
+    const links = text
+      .split("\n")
+      .filter((line) => line.includes(": https://"))
+      .map((line) => line.slice(line.indexOf("https://")));
+    assert.equal(links.length, 2);
+    for (const href of links) {
+      assert.ok(html.includes('href="' + href.replaceAll("&", "&amp;") + '"'));
+      assert.doesNotMatch(decodeURIComponent(href), /private|#rsvp/);
+    }
+    const google = new URL(links[0]);
+    assert.equal(google.origin, "https://calendar.google.com");
+    const params = google.searchParams;
+    assert.equal(params.get("action"), "TEMPLATE");
+    assert.equal(params.get("dates"), "20270320T170000Z/20270320T200000Z");
+    assert.equal(params.get("location"), "Balboa Park, San Francisco, CA");
+    assert.match(
+      params.get("details"),
+      lang === "es" ? /pícnic junto a los juegos/ : /near the playground/,
+    );
+    const response = await worker.fetch(new Request(links[1]));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("Content-Type"), /^text\/calendar/);
+    const file = await response.text();
+    for (const line of file.split("\r\n"))
+      assert.ok(Buffer.byteLength(line) <= 75);
+    const event = file.replaceAll("\r\n ", "");
+    assert.ok(event.endsWith("END:VEVENT\r\nEND:VCALENDAR\r\n"));
+    assert.match(event, /DTSTART:20270320T170000Z\r\nDTEND:20270320T200000Z/);
+    assert.ok(event.includes("SUMMARY:" + params.get("text") + "\r\n"));
+    assert.ok(
+      event.includes(
+        "DESCRIPTION:" + params.get("details").replaceAll("\n", "\\n") + "\r\n",
+      ),
+    );
+    assert.ok(event.includes("LOCATION:Balboa Park\\, San Francisco\\, CA"));
+    assert.doesNotMatch(event, /private|#rsvp/);
+  }
 });

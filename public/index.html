@@ -278,6 +278,10 @@
         <h2 data-es="Cuándo">When</h2>
         <strong id="date"></strong>
         <div id="time"></div>
+        <div class="calendar">
+          <span data-es="Añadir al calendario">Add to calendar</span>
+          <div id="calendar-links"></div>
+        </div>
       </div>
       <div>
         <svg viewBox="0 0 64 64">
@@ -403,7 +407,7 @@
       </div>
     </section>
     <section id="rsvp">
-      <form method="post">
+      <form id="rsvp-form" method="post" autocomplete="on">
         <h2 data-es="¿Te subes al tren?">Coming aboard?</h2>
         <p
           data-es="Para cambiar tu respuesta, usa el mismo correo electrónico."
@@ -424,20 +428,44 @@
         </fieldset>
         <label
           ><span data-es="Tu nombre">Your name</span
-          ><input required name="name" autocomplete="name" maxlength="90"
+          ><input
+            required
+            id="rsvp-name"
+            type="text"
+            name="name"
+            autocomplete="name"
+            inputmode="text"
+            autocapitalize="words"
+            autocorrect="off"
+            spellcheck="false"
+            maxlength="90"
         /></label>
         <label
           ><span data-es="Correo electrónico">Email address</span
           ><input
             required
+            id="rsvp-email"
             type="email"
             name="email"
             autocomplete="email"
+            inputmode="email"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
             maxlength="254"
         /></label>
         <label
           ><span data-es="Teléfono (opcional)">Phone number (optional)</span
-          ><input type="tel" name="phone" autocomplete="tel" maxlength="40"
+          ><input
+            id="rsvp-phone"
+            type="tel"
+            name="phone"
+            autocomplete="tel"
+            inputmode="tel"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            maxlength="40"
         /></label>
         <div class="pair" id="counts">
           <label
@@ -446,6 +474,7 @@
               required
               type="number"
               name="adults"
+              inputmode="numeric"
               min="1"
               max="50"
               value="1" /></label
@@ -455,6 +484,7 @@
               required
               type="number"
               name="kids"
+              inputmode="numeric"
               min="0"
               max="50"
               value="1"

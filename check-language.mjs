@@ -50,6 +50,25 @@ try {
       path: join("public", url.pathname === "/" ? "index.html" : url.pathname),
     });
   });
+  async function checkCalendars(lang) {
+    const google = page.getByRole("link", { name: "Google Calendar" });
+    const apple = page.getByRole("link", {
+      name:
+        lang === "es" ? "Calendario de Apple (.ics)" : "Apple Calendar (.ics)",
+    });
+    await google.waitFor();
+    await apple.waitFor();
+    const url = new URL(await google.getAttribute("href"));
+    assert.equal(
+      url.searchParams.get("dates"),
+      "20270320T170000Z/20270320T200000Z",
+    );
+    assert.ok(url.searchParams.get("details").endsWith("/?lang=" + lang));
+    assert.equal(
+      await apple.getAttribute("href"),
+      "/eo-express.ics" + (lang === "es" ? "?lang=es" : ""),
+    );
+  }
   const language = () => page.locator("html").getAttribute("lang");
   const guest = { email: "family@example.org", name: "María" };
   const link = invitationEmail(guest, await sealReply(env.RSVP_LINK_KEY, guest))
@@ -60,6 +79,7 @@ try {
   await page.getByText(/Completamos tus datos con la invitación/).waitFor();
   assert.equal(await language(), "es");
   assert.equal(await page.evaluate(() => window.scrollY), 0);
+  await checkCalendars("es");
   assert.equal(await page.title(), "¡Todos a bordo! EO cumple 2 años");
   assert.equal(await page.inputValue("[name=name]"), guest.name);
   assert.equal(
@@ -124,14 +144,28 @@ try {
   await page.fill("[name=phone]", "bad");
   await submit.click();
   await page.getByText(/Revisa el número de teléfono/).waitFor();
+  assert.ok(await submit.isEnabled());
+  assert.ok(await page.evaluate(() => scrollY > 0));
   await page.fill("[name=phone]", "");
   await submit.click();
   await page.getByText(/¡Todos a bordo! Guardamos tu respuesta/).waitFor();
+  const scene = page.locator(".rsvp-link");
+  const send = page.locator("form [type=submit]");
+  assert.equal(await scene.innerText(), "Respuesta guardada");
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.equal(new URL(page.url()).hash, "");
+  assert.ok(await send.isDisabled());
+  await page.evaluate(() => document.querySelector("form").requestSubmit());
+  await scene.click();
+  await page.fill("[name=kids]", "2");
+  assert.ok(await submit.isEnabled());
+  assert.equal(await scene.innerText(), "Confirmar asistencia");
   assert.equal(mail.length, 1);
   assert.match(mail[0].text, /1 adulto y 1 niño/);
   assert.match(mail[0].html, /lang="es"/);
   await page.goto(origin + "/?lang=en");
   assert.equal(await language(), "en");
+  await checkCalendars("en");
   assert.equal(await page.inputValue("[name=name]"), guest.name);
   await page.goto(mail[0].text.split("\n").at(-1));
   await page.getByText(/Completamos tus datos con el enlace/).waitFor();
@@ -139,6 +173,11 @@ try {
   await page.check("[name=going][value=no]");
   await submit.click();
   await page.getByText(/¡Te vamos a extrañar!/).waitFor();
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.ok(await send.isDisabled());
+  await submit.waitFor({ timeout: 15000 });
+  assert.ok(await submit.isEnabled());
+  assert.equal(await scene.innerText(), "Confirmar asistencia");
   assert.equal(mail.length, 2);
   assert.match(mail[1].html, /No asistirás/);
   await page.click("#forget");
@@ -161,6 +200,22 @@ try {
     await page.goto(origin + "/" + query);
     assert.equal(await language(), expected);
   }
+  await scene.click();
+  await page.fill("[name=name]", guest.name);
+  await page.fill("[name=email]", guest.email);
+  await send.click();
+  await page.locator(".rsvp-link.saved").waitFor();
+  assert.equal(await scene.innerText(), "RSVP saved");
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.equal(new URL(page.url()).search, "?lang=unknown");
+  await scene.click();
+  await page.fill("[name=name]", "Maya");
+  env.EMAIL = undefined;
+  await send.click();
+  await page.getByText(/couldn’t send a confirmation email/).waitFor();
+  assert.equal(await scene.innerText(), "RSVP now");
+  assert.ok(await page.evaluate(() => scrollY > 0));
+  assert.ok(await send.isDisabled());
   assert.deepEqual(errors, []);
   console.log(
     "Language selection, layouts, invitation, validation, attendance, decline, confirmation links and drafts passed",

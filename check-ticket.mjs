@@ -66,6 +66,14 @@ try {
       await page.locator(".nameplate").innerText(),
       "The EO Express",
     );
+    const calendarLinks = page.locator(
+      'a[href*="calendar.google.com"],a[href*="eo-express.ics"]',
+    );
+    assert.equal(await calendarLinks.count(), going === "yes" ? 2 : 0);
+    for (const link of await calendarLinks.all()) {
+      assert.ok(await link.isVisible());
+      assert.ok(text.includes(await link.getAttribute("href")));
+    }
     const button = page.getByRole("link", {
       name:
         lang === "es"

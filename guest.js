@@ -10,7 +10,14 @@ export function guestEmail(value) {
 export function validateGuest(data, lang = "en") {
   const name = typeof data?.name === "string" ? data.name.trim() : "";
   const email = guestEmail(data?.email);
-  const phone = typeof data?.phone === "string" ? data.phone.trim() : "";
+  // Contact cards can use nonbreaking spaces and typographic dashes.
+  const phone =
+    typeof data?.phone === "string"
+      ? data.phone
+          .trim()
+          .replace(/[\u00a0\u2007\u202f]/g, " ")
+          .replace(/[\u2010-\u2013]/g, "-")
+      : "";
   if (
     (data?.phone != null && typeof data.phone !== "string") ||
     phone.length > 40 ||
